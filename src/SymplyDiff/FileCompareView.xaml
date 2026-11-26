@@ -1,0 +1,166 @@
+<UserControl x:Class="SymplyDiff.FileCompareView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:SymplyDiff"
+       
+        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop"
+        KeyDown="Window_KeyDown">
+    <UserControl.Resources>
+        <local:RowKindBrushConverter x:Key="RowKindBrush" />
+        <local:SideBrushConverter x:Key="SideBrush" />
+        <local:InlineTextConverter x:Key="InlineText" />
+    </UserControl.Resources>
+    <DockPanel>
+        <!-- ファイル選択と操作 -->
+        <StackPanel DockPanel.Dock="Top" Margin="8" >
+            <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="36" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="116" />
+                    <ColumnDefinition Width="72" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="左:" VerticalAlignment="Center" />
+                <TextBox x:Name="LeftPathBox" Grid.Column="1" Margin="0,0,4,0" />
+                <ComboBox x:Name="LeftEncodingBox" Grid.Column="2" Margin="0,0,4,0"
+                          SelectedIndex="0" SelectionChanged="Encoding_SelectionChanged">
+                    <ComboBoxItem Content="自動判定" />
+                    <ComboBoxItem Content="UTF-8" />
+                    <ComboBoxItem Content="UTF-16 LE" />
+                    <ComboBoxItem Content="UTF-16 BE" />
+                    <ComboBoxItem Content="Shift_JIS" />
+                    <ComboBoxItem Content="EUC-JP" />
+                </ComboBox>
+                <Button Grid.Column="3" Content="開く..." Click="OpenLeft_Click" />
+            </Grid>
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="36" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="116" />
+                    <ColumnDefinition Width="72" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="右:" VerticalAlignment="Center" />
+                <TextBox x:Name="RightPathBox" Grid.Column="1" Margin="0,0,4,0" />
+                <ComboBox x:Name="RightEncodingBox" Grid.Column="2" Margin="0,0,4,0"
+                          SelectedIndex="0" SelectionChanged="Encoding_SelectionChanged">
+                    <ComboBoxItem Content="自動判定" />
+                    <ComboBoxItem Content="UTF-8" />
+                    <ComboBoxItem Content="UTF-16 LE" />
+                    <ComboBoxItem Content="UTF-16 BE" />
+                    <ComboBoxItem Content="Shift_JIS" />
+                    <ComboBoxItem Content="EUC-JP" />
+                </ComboBox>
+                <Button Grid.Column="3" Content="開く..." Click="OpenRight_Click" />
+            </Grid>
+            <StackPanel Orientation="Horizontal">
+                <Button Content="比較" Width="72" Margin="0,0,8,0" Click="Compare_Click" />
+                <CheckBox x:Name="IgnoreWhitespaceCheck" Content="空白を無視"
+                          VerticalAlignment="Center" Margin="0,0,8,0" />
+                <CheckBox x:Name="IgnoreCaseCheck" Content="大小文字を無視"
+                          VerticalAlignment="Center" Margin="0,0,16,0" />
+                <Button Content="前の差分 (Shift+F6)" Margin="0,0,4,0" Click="PrevDiff_Click" />
+                <Button Content="次の差分 (F6)" Margin="0,0,16,0" AutomationProperties.AutomationId="NextDiffButton" Click="NextDiff_Click" />
+                <Button Content="結果を保存" Margin="0,0,4,0" Click="SaveReport_Click" />
+                <CheckBox x:Name="DiffOnlyCheck" Content="差分のみ"
+                          VerticalAlignment="Center" Margin="0,0,16,0" />
+                <Button Content="フォルダ比較" Margin="0,0,8,0" Click="FolderCompare_Click" />
+                <Button Content="バイナリ" Margin="0,0,8,0" Click="BinaryCompare_Click" />
+                <Button Content="設定" AutomationProperties.AutomationId="SettingsButton" Click="Settings_Click" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- ステータス（右端に色の凡例を常時表示。DF の初期状態と同じ考え方） -->
+        <StatusBar DockPanel.Dock="Bottom">
+            <StatusBarItem>
+                <TextBlock x:Name="StatusText" AutomationProperties.AutomationId="StatusText" Text="ファイルを2つ選んで「比較」を押してください" />
+            </StatusBarItem>
+            <StatusBarItem HorizontalAlignment="Right">
+                <StackPanel Orientation="Horizontal">
+                    <Border Background="White" BorderBrush="Gray" BorderThickness="1" Margin="0,0,4,0">
+                        <TextBlock Text="同じ" Padding="6,0" />
+                    </Border>
+                    <Border x:Name="LegendDiffL" Background="#FFF59D" BorderBrush="Gray" BorderThickness="1" Margin="0,0,4,0">
+                        <TextBlock Text="異・左" Padding="6,0" />
+                    </Border>
+                    <Border x:Name="LegendDiffR" Background="#B2EBF2" BorderBrush="Gray" BorderThickness="1" Margin="0,0,4,0">
+                        <TextBlock Text="異・右" Padding="6,0" />
+                    </Border>
+                    <Border x:Name="LegendAdded" Background="#C8E6C9" BorderBrush="Gray" BorderThickness="1" Margin="0,0,4,0">
+                        <TextBlock Text="追加" Padding="6,0" />
+                    </Border>
+                    <Border x:Name="LegendRemoved" Background="#FFCDD2" BorderBrush="Gray" BorderThickness="1" Margin="0,0,4,0">
+                        <TextBlock Text="削除" Padding="6,0" />
+                    </Border>
+                    <Border x:Name="LegendMoved" Background="#D1C4E9" BorderBrush="Gray" BorderThickness="1" Margin="0,0,4,0">
+                        <TextBlock Text="移動" Padding="6,0" />
+                    </Border>
+                    <Border x:Name="LegendAbsent" Background="#E0E0E0" BorderBrush="Gray" BorderThickness="1">
+                        <TextBlock Text="無し" Padding="6,0" />
+                    </Border>
+                </StackPanel>
+            </StatusBarItem>
+        </StatusBar>
+
+        <!-- 比較ビュー（1リストで左右整列＝同期スクロール不要）。左端は全体マップ -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Canvas x:Name="OverviewMap" Grid.Column="0" Background="#FFF5F5F5"
+                    SizeChanged="OverviewMap_SizeChanged"
+                    MouseLeftButtonDown="OverviewMap_MouseLeftButtonDown" />
+            <ListBox Grid.Column="1" x:Name="RowsList" AutomationProperties.AutomationId="RowsList"
+                 FontFamily="Consolas, 'MS Gothic', monospace" FontSize="13"
+                 HorizontalContentAlignment="Stretch"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 MouseDoubleClick="RowsList_MouseDoubleClick">
+            <ListBox.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="行比較（変更行）" Click="LineCompareMenu_Click" />
+                    <Separator />
+                    <MenuItem Header="左ファイルをエディタで開く" Click="OpenLeftEditor_Click" />
+                    <MenuItem Header="右ファイルをエディタで開く" Click="OpenRightEditor_Click" />
+                    <Separator />
+                    <MenuItem Header="VS Code で開く（左）" Click="OpenLeftVsCode_Click" />
+                    <MenuItem Header="VS Code で開く（右）" Click="OpenRightVsCode_Click" />
+                    <MenuItem Header="VS Code で差分表示" Click="OpenVsCodeDiff_Click" />
+                </ContextMenu>
+            </ListBox.ContextMenu>
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Padding" Value="0" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="48" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="48" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Grid.ColumnSpan="2"
+                                Background="{Binding Kind, Converter={StaticResource SideBrush}, ConverterParameter=L}" />
+                        <Border Grid.Column="2" Grid.ColumnSpan="2"
+                                Background="{Binding Kind, Converter={StaticResource SideBrush}, ConverterParameter=R}" />
+                        <TextBlock Grid.Column="0" Text="{Binding OldLineNumber}"
+                                   Foreground="Gray" TextAlignment="Right" Margin="0,0,6,0" />
+                        <TextBlock Grid.Column="1"
+                                   local:InlineHelper.Inlines="{Binding Converter={StaticResource InlineText}, ConverterParameter=Old}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Text="{Binding NewLineNumber}"
+                                   Foreground="Gray" TextAlignment="Right" Margin="0,0,6,0" />
+                        <TextBlock Grid.Column="3"
+                                   local:InlineHelper.Inlines="{Binding Converter={StaticResource InlineText}, ConverterParameter=New}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+    </DockPanel>
+</UserControl>

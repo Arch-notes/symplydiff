@@ -1,0 +1,158 @@
+<Window x:Class="SymplyDiff.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="設定" Height="560" Width="600"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <DockPanel Margin="12">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
+                    HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="OK" Width="80" Margin="0,0,8,0" IsDefault="True" Click="Ok_Click" />
+            <Button Content="キャンセル" Width="80" IsCancel="True" />
+        </StackPanel>
+        <TabControl>
+            <TabItem Header="比較">
+                <StackPanel Margin="8">
+                    <GroupBox Header="ファイル比較" Margin="0,0,0,8">
+                        <StackPanel Margin="8,4">
+                            <CheckBox x:Name="IgnoreWhitespaceBox" Margin="0,2"
+                                      Content="空白を無視（前後トリム＋連続空白を1つに畳む）" />
+                            <CheckBox x:Name="IgnoreTabSpaceBox" Margin="0,2"
+                                      Content="タブ文字とスペースを同一視" />
+                            <CheckBox x:Name="IgnoreCaseBox" Margin="0,2"
+                                      Content="半角アルファベットの大文字小文字を区別しない" />
+                            <CheckBox x:Name="CompareNewlinesBox" Margin="0,2"
+                                      Content="改行コードも比較（左右で改行コードが違うとステータスに表示）" />
+                            <CheckBox x:Name="DetectMovesBox" Margin="0,2"
+                                      Content="移動行を検出する（削除と挿入が一致したら削除＋追加ではなく移動として表示）" />
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                <TextBlock Text="コメント以降無視:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBox x:Name="CommentMarkersBox" Width="180" />
+                                <TextBlock Text="（複数指定可 \n で区切ります）" VerticalAlignment="Center"
+                                           Margin="8,0,0,0" Foreground="Gray" />
+                            </StackPanel>
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="70" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition />
+                                    <RowDefinition />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="行比較範囲（0は指定無し）　左 開始行:" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="0" Grid.Column="1" x:Name="LineLeftStartBox" Margin="4,2" />
+                                <TextBlock Grid.Row="0" Grid.Column="2" Text="終了行:" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="0" Grid.Column="3" x:Name="LineLeftEndBox" Margin="4,2" />
+                                <TextBlock Grid.Row="0" Grid.Column="4" Text="右 開始行:" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="0" Grid.Column="5" x:Name="LineRightStartBox" Margin="4,2" />
+                                <TextBlock Grid.Row="0" Grid.Column="6" Text="終了行:" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="0" Grid.Column="7" x:Name="LineRightEndBox" Margin="4,2" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="桁比較範囲（0は指定無し）　開始桁:" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="1" Grid.Column="1" x:Name="ColumnStartBox" Margin="4,2" />
+                                <TextBlock Grid.Row="1" Grid.Column="2" Text="終了桁:" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="1" Grid.Column="3" x:Name="ColumnEndBox" Margin="4,2" />
+                            </Grid>
+                        </StackPanel>
+                    </GroupBox>
+                    <GroupBox Header="フォルダ比較">
+                        <StackPanel Margin="8,4">
+                            <CheckBox x:Name="FolderContentBox" Margin="0,2"
+                                      Content="ファイルの内容まで比較（選択しないとサイズ値で比較）" />
+                            <CheckBox x:Name="FolderRecursiveBox" Margin="0,2"
+                                      Content="サブフォルダの中まで比較" />
+                            <CheckBox x:Name="FolderModifiedBox" Margin="0,2"
+                                      Content="ファイルの更新日時も比較" />
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                <TextBlock Text="比較する拡張子:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBox x:Name="FolderExtensionsBox" Width="240" />
+                                <TextBlock Text="（拡張子をセミコロン ; で区切ります）" VerticalAlignment="Center"
+                                           Margin="8,0,0,0" Foreground="Gray" />
+                            </StackPanel>
+                        </StackPanel>
+                    </GroupBox>
+                    <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="読込モード（文字コード）はファイル比較の画面で左右個別に切り替えます。比較方法（解析アルゴリズムの切替）は今後の実装項目です。" />
+                </StackPanel>
+            </TabItem>
+            <TabItem Header="エディタ">
+                <StackPanel Margin="8">
+                    <TextBlock Text="外部エディタ（起動テンプレート）" FontWeight="Bold" Margin="0,0,0,4" />
+                    <TextBox x:Name="ExternalEditorBox" Margin="0,0,0,4" />
+                    <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,8"
+                               Text="%P = ファイルパス、%L = 行番号（選択行）。パスに空白を含む場合は &quot;%P&quot; と引用符で囲んでください。" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <TextBlock Text="プリセット:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Button Content="メモ帳" Margin="0,0,4,0" Click="PresetNotepad_Click" />
+                        <Button Content="VS Code" Margin="0,0,4,0" Click="PresetVsCode_Click" />
+                        <Button Content="秀丸" Margin="0,0,4,0" Click="PresetHidemaru_Click" />
+                        <Button Content="サクラエディタ" Click="PresetSakura_Click" />
+                    </StackPanel>
+                    <TextBlock Foreground="Gray" TextWrapping="Wrap"
+                               Text="VS Code は結果リストの右クリックから「VS Code で差分表示」（code --diff）も使えます。プリセットは目安なので、インストール先に合わせて編集してください。" />
+                </StackPanel>
+            </TabItem>
+            <TabItem Header="デザイン">
+                <StackPanel Margin="8">
+                    <GroupBox Header="フォント" Margin="0,0,0,8">
+                        <StackPanel Margin="8,4">
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="フォント名:" Width="90" VerticalAlignment="Center" />
+                                <TextBox x:Name="FontFamilyBox" Width="330" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="サイズ:" Width="90" VerticalAlignment="Center" />
+                                <TextBox x:Name="FontSizeBox" Width="60" />
+                                <TextBlock Text="タブ幅:" Width="56" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                <TextBox x:Name="TabWidthBox" Width="60" />
+                                <TextBlock Text="（タブ幅は表示上の展開幅で、比較には影響しません）" Foreground="Gray"
+                                           VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </GroupBox>
+                    <GroupBox Header="行の色（#RRGGBB 形式）">
+                        <StackPanel Margin="8,4">
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="変更（左）:" Width="90" VerticalAlignment="Center" />
+                                <TextBox x:Name="ColorDiffLBox" Width="110" Tag="ColorDiffLPreview" TextChanged="ColorBox_TextChanged" />
+                                <Border x:Name="ColorDiffLPreview" Width="36" Height="18" Margin="8,0,0,0" BorderBrush="Gray" BorderThickness="1" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="変更（右）:" Width="90" VerticalAlignment="Center" />
+                                <TextBox x:Name="ColorDiffRBox" Width="110" Tag="ColorDiffRPreview" TextChanged="ColorBox_TextChanged" />
+                                <Border x:Name="ColorDiffRPreview" Width="36" Height="18" Margin="8,0,0,0" BorderBrush="Gray" BorderThickness="1" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="追加:" Width="90" VerticalAlignment="Center" />
+                                <TextBox x:Name="ColorAddedBox" Width="110" Tag="ColorAddedPreview" TextChanged="ColorBox_TextChanged" />
+                                <Border x:Name="ColorAddedPreview" Width="36" Height="18" Margin="8,0,0,0" BorderBrush="Gray" BorderThickness="1" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="削除:" Width="90" VerticalAlignment="Center" />
+                                <TextBox x:Name="ColorRemovedBox" Width="110" Tag="ColorRemovedPreview" TextChanged="ColorBox_TextChanged" />
+                                <Border x:Name="ColorRemovedPreview" Width="36" Height="18" Margin="8,0,0,0" BorderBrush="Gray" BorderThickness="1" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="移動:" Width="90" VerticalAlignment="Center" />
+                                <TextBox x:Name="ColorMovedBox" Width="110" Tag="ColorMovedPreview" TextChanged="ColorBox_TextChanged" />
+                                <Border x:Name="ColorMovedPreview" Width="36" Height="18" Margin="8,0,0,0" BorderBrush="Gray" BorderThickness="1" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="無し（相手側）:" Width="90" VerticalAlignment="Center" />
+                                <TextBox x:Name="ColorAbsentBox" Width="110" Tag="ColorAbsentPreview" TextChanged="ColorBox_TextChanged" />
+                                <Border x:Name="ColorAbsentPreview" Width="36" Height="18" Margin="8,0,0,0" BorderBrush="Gray" BorderThickness="1" />
+                            </StackPanel>
+                        </StackPanel>
+                    </GroupBox>
+                    <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="色はファイル比較の行背景と凡例に使われます（フォルダ比較の色は固定です）。フォントは全ての比較画面に適用されます。" />
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

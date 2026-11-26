@@ -1,0 +1,56 @@
+name: build
+
+# .NET Framework 4.8 版（2026-11-26 移植）。ビルドとテストは Windows ランナーで行う。
+# 配布物は SymplyDiff.exe + SymplyDiff.Core.dll のみ（ランタイムは Windows 標準の
+# .NET Framework 4.8 を使うため同梱しない）。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build app (Release, net48)
+        run: >
+          dotnet build src/SymplyDiff/SymplyDiff.csproj -c Release
+          -p:DebugType=None -p:DebugSymbols=false
+          -o publish-folder
+      - name: Upload app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: symplydiff-net48
+          path: |
+            publish-folder/SymplyDiff.exe
+            publish-folder/SymplyDiff.Core.dll
+          retention-days: 30
+          if-no-files-found: error
+      - name: Smoke test (launch app with sample files)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force smoke | Out-Null
+          Set-Content smoke/a.txt "one`ntwo`nthree"
+          Set-Content smoke/b.txt "one`nTWO`nthree"
+          $p = Start-Process ./publish-folder/SymplyDiff.exe -ArgumentList 'smoke/a.txt', 'smoke/b.txt' -PassThru
+          Start-Sleep -Seconds 10
+          if ($p.HasExited) { throw "SymplyDiff exited early (exit code $($p.ExitCode))" }
+          Stop-Process -Id $p.Id -Force
+          Write-Host 'smoke test passed: app stayed alive for 10s'
+      - name: UI tests (FlaUI)
+        run: dotnet run --project tests/SymplyDiff.Ui.Tests -c Release -- publish-folder/SymplyDiff.exe
+
+  core-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Run SymplyDiff.Core tests
+        run: dotnet run --project tests/SymplyDiff.Core.Tests -c Release

@@ -1,0 +1,66 @@
+name: release
+
+# タグ（v*）を push すると、.NET Framework 4.8 版を ZIP にして GitHub Release を作る。
+# 配布方針: GitHub Releases でのフォルダ版 ZIP 配布（2026-11-23 決定を継続）。
+# 中身は SymplyDiff.exe + SymplyDiff.Core.dll + LICENSE のみ。
+# ランタイムは Windows 標準搭載の .NET Framework 4.8 を使うため同梱しない。
+# SAC（スマート アプリ コントロール）環境での起動は net48 版では未検証。
+# 実機で再検証するまでは「SAC 動作確認済み」とは書かない。
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build (Release, net48)
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          dotnet build src/SymplyDiff/SymplyDiff.csproj -c Release `
+            -p:DebugType=None -p:DebugSymbols=false -p:Version=$version `
+            -o publish-folder
+      - name: Package as ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/SymplyDiff | Out-Null
+          Copy-Item publish-folder/SymplyDiff.exe dist/SymplyDiff/
+          Copy-Item publish-folder/SymplyDiff.Core.dll dist/SymplyDiff/
+          Copy-Item LICENSE dist/SymplyDiff/LICENSE
+          Compress-Archive -Path dist/SymplyDiff `
+            -DestinationPath "SymplyDiff-${{ github.ref_name }}-win-x64.zip"
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @'
+          DF.exe 風の Windows 向けテキスト差分ツールです。
+
+          ## 使い方
+          1. 下の Assets から `SymplyDiff-*-win-x64.zip` をダウンロード
+          2. 任意のフォルダに展開
+          3. `SymplyDiff.exe` を実行（インストール不要）
+
+          動作環境: Windows 10 / 11（64 ビット）
+          ランタイムは Windows 標準搭載の .NET Framework 4.8 を使うため、追加のインストールは不要です。
+
+          ## 注意
+          - 初回起動時に SmartScreen の確認が出る場合は「詳細情報」→「実行」を選んでください
+          - スマート アプリ コントロール（SAC）がオンの環境での起動は、本バージョンでは未検証です
+
+          ## ライセンス
+          本体は MIT ライセンスです（ZIP 内の `LICENSE` を参照）。
+          '@
+          gh release create "${{ github.ref_name }}" `
+            "SymplyDiff-${{ github.ref_name }}-win-x64.zip" `
+            --title "SymplyDiff ${{ github.ref_name }}" --notes $notes

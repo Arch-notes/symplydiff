@@ -1,0 +1,77 @@
+<UserControl x:Class="SymplyDiff.BinaryCompareView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:SymplyDiff"
+        AllowDrop="True" DragOver="View_DragOver" Drop="View_Drop">
+    <UserControl.Resources>
+        <local:BinaryRowBrushConverter x:Key="BinaryRowBrush" />
+    </UserControl.Resources>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="8">
+            <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="36" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="72" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="左:" VerticalAlignment="Center" />
+                <TextBox x:Name="LeftPathBox" Grid.Column="1" Margin="0,0,4,0" />
+                <Button Grid.Column="2" Content="開く..." Click="OpenLeft_Click" />
+            </Grid>
+            <Grid Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="36" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="72" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="右:" VerticalAlignment="Center" />
+                <TextBox x:Name="RightPathBox" Grid.Column="1" Margin="0,0,4,0" />
+                <Button Grid.Column="2" Content="開く..." Click="OpenRight_Click" />
+            </Grid>
+            <StackPanel Orientation="Horizontal">
+                <Button Content="比較" Width="72" Margin="0,0,8,0" Click="Compare_Click" />
+                <Button Content="前の相違" Margin="0,0,4,0" Click="PrevDiff_Click" />
+                <Button Content="次の相違" Margin="0,0,16,0" Click="NextDiff_Click" />
+                <TextBlock Text="16バイト／行の16進ダンプで比較します（テキストとして読めないファイル向け）"
+                           VerticalAlignment="Center" Foreground="Gray" />
+            </StackPanel>
+        </StackPanel>
+
+        <StatusBar DockPanel.Dock="Bottom">
+            <TextBlock x:Name="StatusText" AutomationProperties.AutomationId="BinaryStatusText"
+                       Text="ファイルを2つ選んで「比較」を押してください" />
+        </StatusBar>
+
+        <ListBox x:Name="RowsList" AutomationProperties.AutomationId="BinaryRowsList"
+                 FontFamily="Consolas, monospace" FontSize="13"
+                 HorizontalContentAlignment="Stretch"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 SelectionChanged="RowsList_SelectionChanged">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Padding" Value="0" />
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid Background="{Binding Differs, Converter={StaticResource BinaryRowBrush}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="76" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{Binding Offset, StringFormat=X8}"
+                                   Foreground="Gray" TextAlignment="Right" Margin="0,0,8,0" />
+                        <TextBlock Grid.Column="1">
+                            <Run Text="{Binding LeftHex}" /><Run Text="  " /><Run Text="{Binding LeftAscii}" Foreground="Gray" />
+                        </TextBlock>
+                        <TextBlock Grid.Column="2">
+                            <Run Text="{Binding RightHex}" /><Run Text="  " /><Run Text="{Binding RightAscii}" Foreground="Gray" />
+                        </TextBlock>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>SymplyDiff</AssemblyName>
+    <RootNamespace>SymplyDiff</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SymplyDiff.Core\SymplyDiff.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- AppSettings の JSON 保存で使う DataContractJsonSerializer 用。
+         いずれも .NET Framework 標準アセンブリ（NuGet ではない）。 -->
+    <Reference Include="System.Runtime.Serialization" />
+    <!-- フォルダ選択ダイアログ（FolderBrowserDialog）用。同じく標準アセンブリ。 -->
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+</Project>

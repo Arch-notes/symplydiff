@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SymplyDiff.Core</RootNamespace>
+  </PropertyGroup>
+
+  <!-- NuGet 依存なし。.NET Framework 4.8 では CP932 / EUC-JP は
+       Encoding.GetEncoding で標準で使えるため、System.Text.Encoding.CodePages
+       パッケージは不要（旧版では必要だった）。 -->
+
+</Project>
