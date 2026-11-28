@@ -122,12 +122,13 @@ string? ReadDialogFileName(Window dlg)
 
 void DumpDialogTree(Window dlg)
 {
+    string Safe(Func<string?> f) { try { return f() ?? ""; } catch { return "?"; } }
     try
     {
         var all = dlg.FindAllDescendants();
         Console.WriteLine($"  diag: dialog tree ({all.Length} elements)");
-        foreach (var e in all.Take(60))
-            Console.WriteLine($"  diag:   {e.ControlType} id='{e.AutomationId}' name='{e.Name}' class='{e.ClassName}'");
+        foreach (var e in all.Take(80))
+            Console.WriteLine($"  diag:   {Safe(() => e.ControlType.ToString())} id='{Safe(() => e.Properties.AutomationId.ValueOrDefault)}' name='{Safe(() => e.Properties.Name.ValueOrDefault)}' class='{Safe(() => e.Properties.ClassName.ValueOrDefault)}'");
     }
     catch (Exception ex) { Console.WriteLine($"  diag: tree dump failed: {ex.Message}"); }
 }
@@ -489,6 +490,7 @@ try
         if (dlg is not null)
         {
             Check(SetDialogFileName(dlg, reportPath), "save dialog accepts a file name");
+            dlg = WaitForDialog(app, automation, window, 5) ?? dlg; // 参照を取り直す
             var save = ButtonByAnyName(dlg, "保存", "Save");
             Check(save is not null, "save dialog has a save button");
             save?.AsButton().Invoke();
@@ -538,6 +540,7 @@ try
         if (dlg is not null)
         {
             Check(SetDialogFileName(dlg, fileB), "open dialog accepts a file name");
+            dlg = WaitForDialog(app, automation, window, 5) ?? dlg; // 参照を取り直す
             var open = ButtonByAnyName(dlg, "開く", "Open");
             Check(open is not null, "open dialog has an open button");
             open?.AsButton().Invoke();
