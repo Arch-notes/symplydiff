@@ -21,7 +21,7 @@
                     <ColumnDefinition Width="72" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="左:" VerticalAlignment="Center" />
-                <TextBox x:Name="LeftPathBox" Grid.Column="1" Margin="0,0,4,0" />
+                <TextBox x:Name="LeftPathBox" AutomationProperties.AutomationId="FileLeftPathBox" Grid.Column="1" Margin="0,0,4,0" />
                 <ComboBox x:Name="LeftEncodingBox" Grid.Column="2" Margin="0,0,4,0"
                           SelectedIndex="0" SelectionChanged="Encoding_SelectionChanged">
                     <ComboBoxItem Content="自動判定" />
@@ -31,7 +31,7 @@
                     <ComboBoxItem Content="Shift_JIS" />
                     <ComboBoxItem Content="EUC-JP" />
                 </ComboBox>
-                <Button Grid.Column="3" Content="開く..." Click="OpenLeft_Click" />
+                <Button Grid.Column="3" Content="開く..." AutomationProperties.AutomationId="OpenLeftFileButton" Click="OpenLeft_Click" />
             </Grid>
             <Grid Margin="0,0,0,6">
                 <Grid.ColumnDefinitions>
@@ -41,7 +41,7 @@
                     <ColumnDefinition Width="72" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="右:" VerticalAlignment="Center" />
-                <TextBox x:Name="RightPathBox" Grid.Column="1" Margin="0,0,4,0" />
+                <TextBox x:Name="RightPathBox" AutomationProperties.AutomationId="FileRightPathBox" Grid.Column="1" Margin="0,0,4,0" />
                 <ComboBox x:Name="RightEncodingBox" Grid.Column="2" Margin="0,0,4,0"
                           SelectedIndex="0" SelectionChanged="Encoding_SelectionChanged">
                     <ComboBoxItem Content="自動判定" />
@@ -51,20 +51,20 @@
                     <ComboBoxItem Content="Shift_JIS" />
                     <ComboBoxItem Content="EUC-JP" />
                 </ComboBox>
-                <Button Grid.Column="3" Content="開く..." Click="OpenRight_Click" />
+                <Button Grid.Column="3" Content="開く..." AutomationProperties.AutomationId="OpenRightFileButton" Click="OpenRight_Click" />
             </Grid>
             <StackPanel Orientation="Horizontal">
-                <Button Content="比較" Width="72" Margin="0,0,8,0" Click="Compare_Click" />
-                <CheckBox x:Name="IgnoreWhitespaceCheck" Content="空白を無視"
+                <Button Content="比較" Width="72" Margin="0,0,8,0" AutomationProperties.AutomationId="FileCompareButton" Click="Compare_Click" />
+                <CheckBox x:Name="IgnoreWhitespaceCheck" AutomationProperties.AutomationId="IgnoreWhitespaceCheck" Content="空白を無視"
                           VerticalAlignment="Center" Margin="0,0,8,0" />
-                <CheckBox x:Name="IgnoreCaseCheck" Content="大小文字を無視"
+                <CheckBox x:Name="IgnoreCaseCheck" AutomationProperties.AutomationId="IgnoreCaseCheck" Content="大小文字を無視"
                           VerticalAlignment="Center" Margin="0,0,16,0" />
-                <Button Content="前の差分 (Shift+F6)" Margin="0,0,4,0" Click="PrevDiff_Click" />
+                <Button Content="前の差分 (Shift+F6)" Margin="0,0,4,0" AutomationProperties.AutomationId="PrevDiffButton" Click="PrevDiff_Click" />
                 <Button Content="次の差分 (F6)" Margin="0,0,16,0" AutomationProperties.AutomationId="NextDiffButton" Click="NextDiff_Click" />
-                <Button Content="結果を保存" Margin="0,0,4,0" Click="SaveReport_Click" />
-                <CheckBox x:Name="DiffOnlyCheck" Content="差分のみ"
+                <Button Content="結果を保存" Margin="0,0,4,0" AutomationProperties.AutomationId="SaveReportButton" Click="SaveReport_Click" />
+                <CheckBox x:Name="DiffOnlyCheck" AutomationProperties.AutomationId="DiffOnlyCheck" Content="差分のみ"
                           VerticalAlignment="Center" Margin="0,0,16,0" />
-                <Button Content="フォルダ比較" Margin="0,0,8,0" Click="FolderCompare_Click" />
+                <Button Content="フォルダ比較" Margin="0,0,8,0" AutomationProperties.AutomationId="FileFolderCompareButton" Click="FolderCompare_Click" />
                 <Button Content="バイナリ" Margin="0,0,8,0" AutomationProperties.AutomationId="BinaryCompareButton" Click="BinaryCompare_Click" />
                 <Button Content="設定" AutomationProperties.AutomationId="SettingsButton" Click="Settings_Click" />
             </StackPanel>

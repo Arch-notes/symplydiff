@@ -2,6 +2,7 @@ using System.Diagnostics;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
 using FlaUI.UIA3;
 
 // UI 自動テスト（FlaUI / UI Automation）。
@@ -28,6 +29,84 @@ T? WaitFor<T>(Func<T?> probe, int seconds = 20) where T : class
     return null;
 }
 
+// ---- 全ボタン走査用のヘルパー ----
+void Section(string name, Action body)
+{
+    try { body(); }
+    catch (Exception ex)
+    {
+        failed++;
+        Console.WriteLine($"  FAIL: section '{name}' threw: {ex.GetType().Name}: {ex.Message}");
+    }
+}
+
+AutomationElement? ById(AutomationElement root, string id) =>
+    root.FindFirstDescendant(cf => cf.ByAutomationId(id));
+
+AutomationElement? ButtonByName(AutomationElement root, string name) =>
+    root.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+        .FirstOrDefault(b => b.Name == name);
+
+string TextOf(AutomationElement root, string id) => ById(root, id)?.Name ?? "";
+
+void SetText(AutomationElement root, string id, string text)
+{
+    var el = ById(root, id) ?? throw new InvalidOperationException($"element {id} not found");
+    el.AsTextBox().Enter(text);
+}
+
+string GetText(AutomationElement root, string id) =>
+    ById(root, id)?.AsTextBox().Text ?? "";
+
+void SetChecked(AutomationElement root, string id, bool on)
+{
+    var el = ById(root, id) ?? throw new InvalidOperationException($"checkbox {id} not found");
+    var cb = el.AsCheckBox();
+    if (cb.IsChecked != on) cb.Toggle();
+}
+
+void DoubleClick(AutomationElement el)
+{
+    try { el.DoubleClick(); }
+    catch { Mouse.DoubleClick(el.GetClickablePoint()); }
+}
+
+Window? WaitForDialog(Application app, UIA3Automation automation, int seconds = 15) =>
+    WaitFor(() => app.GetAllTopLevelWindows(automation)
+        .FirstOrDefault(w => w.ClassName == "#32770"), seconds);
+
+Window? WaitForTitle(Application app, UIA3Automation automation, string title, int seconds = 15) =>
+    WaitFor(() => app.GetAllTopLevelWindows(automation)
+        .FirstOrDefault(w => w.Title == title), seconds);
+
+bool SetDialogFileName(Window dlg, string path)
+{
+    var edit = dlg.FindFirstDescendant(cf => cf.ByAutomationId("1148"))
+        ?? dlg.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit)).LastOrDefault();
+    if (edit is null) return false;
+    try
+    {
+        var v = edit.Patterns.Value.PatternOrDefault;
+        if (v is not null) { v.SetValue(path); return true; }
+    }
+    catch { /* Value パターンが使えなければ入力で試す */ }
+    try { edit.AsTextBox().Enter(path); return true; }
+    catch { return false; }
+}
+
+// MDI 子の ✕ ボタンを、その子の中身要素から祖先をたどって探して押す
+bool CloseMdiChildOf(AutomationElement inner)
+{
+    var node = inner;
+    for (int i = 0; i < 10 && node is not null; i++)
+    {
+        var btn = node.FindFirstDescendant(cf => cf.ByAutomationId("MdiCloseButton"));
+        if (btn is not null) { btn.AsButton().Invoke(); return true; }
+        node = node.Parent;
+    }
+    return false;
+}
+
 if (args.Length < 1 || !File.Exists(args[0]))
 {
     Console.WriteLine("usage: symplydiff-ui-tests <path to SymplyDiff.exe>");
@@ -41,6 +120,16 @@ var fileA = Path.Combine(tempDir.FullName, "a.txt");
 var fileB = Path.Combine(tempDir.FullName, "b.txt");
 File.WriteAllText(fileA, "one\ntwo\nthree\n");
 File.WriteAllText(fileB, "one\nTWO\nthree\nfour\n");
+
+// フォルダ比較用の素材（same=同一、diff=内容相違、onlyA=左のみ）
+var dirA = Directory.CreateDirectory(Path.Combine(tempDir.FullName, "dirA"));
+var dirB = Directory.CreateDirectory(Path.Combine(tempDir.FullName, "dirB"));
+File.WriteAllText(Path.Combine(dirA.FullName, "same.txt"), "same\n");
+File.WriteAllText(Path.Combine(dirB.FullName, "same.txt"), "same\n");
+File.WriteAllText(Path.Combine(dirA.FullName, "diff.txt"), "alpha\n");
+File.WriteAllText(Path.Combine(dirB.FullName, "diff.txt"), "beta\n");
+File.WriteAllText(Path.Combine(dirA.FullName, "onlyA.txt"), "only\n");
+var reportPath = Path.Combine(tempDir.FullName, "report.txt");
 
 using var automation = new UIA3Automation();
 var psi = new ProcessStartInfo(exe, $"\"{fileA}\" \"{fileB}\"");
@@ -155,6 +244,318 @@ try
     var folderView = WaitFor(() =>
         window.FindFirstDescendant(cf => cf.ByAutomationId("FolderCompareRoot")), 10);
     Check(folderView is not null, "folder compare opens as MDI child inside main window");
+
+    // ===== 追加カバレッジ: 未検証だったボタン・ダイアログを一通り踏む =====
+    // 各セクションは独立に失敗を記録し、後続を巻き込まない。
+
+    Section("binary view buttons", () =>
+    {
+        ById(window, "BinaryNextDiffButton")?.AsButton().Invoke();
+        var st = WaitFor(() =>
+        {
+            var el = ById(window, "BinaryStatusText");
+            return el is not null && el.Name.Contains("選択行") ? el : null;
+        }, 10);
+        Check(st is not null, "binary next-diff selects a differing row");
+        ById(window, "BinaryPrevDiffButton")?.AsButton().Invoke();
+        Thread.Sleep(500);
+        Check(TextOf(window, "BinaryStatusText").Contains("選択行"),
+            "binary prev-diff selects a differing row");
+        ById(window, "BinaryCompareGoButton")?.AsButton().Invoke();
+        Thread.Sleep(800);
+        var rows = ById(window, "BinaryRowsList")!
+            .FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem));
+        Check(rows.Length == 2, $"binary compare button re-runs (rows = {rows.Length})");
+    });
+
+    Section("folder compare with real folders", () =>
+    {
+        SetText(window, "FolderLeftDirBox", dirA.FullName);
+        SetText(window, "FolderRightDirBox", dirB.FullName);
+        ById(window, "FolderCompareButton")?.AsButton().Invoke();
+        var st = WaitFor(() =>
+        {
+            var el = ById(window, "FolderStatusText");
+            return el is not null && el.Name.Contains("相違フォルダ (2)") ? el : null;
+        }, 10);
+        Check(st is not null,
+            $"folder compare reports 2 differing entries (actual: {TextOf(window, "FolderStatusText")})");
+        var list = ById(window, "FolderRowsList");
+        Check(list is not null, "folder rows list found");
+        var items = list!.FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem));
+        Check(items.Length == 3, $"folder rows = 3 (actual: {items.Length})");
+        var diffItem = items.FirstOrDefault(i =>
+            i.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+             .Any(t => t.Name == "diff.txt"));
+        Check(diffItem is not null, "folder row for diff.txt found");
+        if (diffItem is not null)
+        {
+            DoubleClick(diffItem);
+            var fst = WaitFor(() =>
+            {
+                var el = ById(window, "StatusText");
+                return el is not null && el.Name.Contains("変更 1") ? el : null;
+            }, 10);
+            Check(fst is not null, "folder double-click opens the file pair");
+        }
+    });
+
+    Section("folder pick dialogs", () =>
+    {
+        ById(window, "FolderPickLeftButton")?.AsButton().Invoke();
+        var dlg = WaitForDialog(app, automation);
+        Check(dlg is not null, "folder browser dialog opens (left)");
+        if (dlg is not null)
+        {
+            var cancel = ButtonByName(dlg, "キャンセル");
+            Check(cancel is not null, "folder browser dialog has cancel");
+            cancel?.AsButton().Invoke();
+            Thread.Sleep(500);
+            Check(app.GetAllTopLevelWindows(automation).All(w => w.ClassName != "#32770"),
+                "folder browser dialog closes (left)");
+        }
+        ById(window, "FolderPickRightButton")?.AsButton().Invoke();
+        var dlg2 = WaitForDialog(app, automation);
+        Check(dlg2 is not null, "folder browser dialog opens (right)");
+        if (dlg2 is not null)
+        {
+            ButtonByName(dlg2, "キャンセル")?.AsButton().Invoke();
+            Thread.Sleep(500);
+        }
+    });
+
+    Section("close MDI children", () =>
+    {
+        var folderRoot = ById(window, "FolderCompareRoot");
+        Check(folderRoot is not null && CloseMdiChildOf(folderRoot),
+            "folder MDI child closes via X button");
+        Thread.Sleep(600);
+        Check(ById(window, "FolderCompareRoot") is null, "folder view gone after close");
+        var binList = ById(window, "BinaryRowsList");
+        Check(binList is not null && CloseMdiChildOf(binList),
+            "binary MDI child closes via X button");
+        Thread.Sleep(600);
+        Check(ById(window, "BinaryRowsList") is null, "binary view gone after close");
+    });
+
+    Section("file view options", () =>
+    {
+        // フォルダ比較のダブルクリックで変わったペアを元の a/b に戻す
+        SetText(window, "FileLeftPathBox", fileA);
+        SetText(window, "FileRightPathBox", fileB);
+        ById(window, "FileCompareButton")?.AsButton().Invoke();
+        var back = WaitFor(() =>
+        {
+            var el = ById(window, "StatusText");
+            return el is not null && el.Name.Contains("追加 1") ? el : null;
+        }, 10);
+        Check(back is not null, "file pair restored to a.txt/b.txt");
+
+        ById(window, "PrevDiffButton")?.AsButton().Invoke();
+        Thread.Sleep(500);
+        var items = ById(window, "RowsList")!
+            .FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem));
+        Check(items.Any(i => i.Patterns.SelectionItem.PatternOrDefault?.IsSelected.Value == true),
+            "prev-diff keeps a row selected");
+
+        SetChecked(window, "IgnoreCaseCheck", true);
+        ById(window, "FileCompareButton")?.AsButton().Invoke();
+        var ic = WaitFor(() =>
+        {
+            var el = ById(window, "StatusText");
+            return el is not null && el.Name.Contains("変更 0") ? el : null;
+        }, 10);
+        Check(ic is not null, "ignore-case on: changed count becomes 0");
+        SetChecked(window, "IgnoreCaseCheck", false);
+        ById(window, "FileCompareButton")?.AsButton().Invoke();
+        var ic2 = WaitFor(() =>
+        {
+            var el = ById(window, "StatusText");
+            return el is not null && el.Name.Contains("変更 1") ? el : null;
+        }, 10);
+        Check(ic2 is not null, "ignore-case off: changed count back to 1");
+
+        SetChecked(window, "IgnoreWhitespaceCheck", true);
+        ById(window, "FileCompareButton")?.AsButton().Invoke();
+        Thread.Sleep(800);
+        Check(TextOf(window, "StatusText").Contains("変更 1"),
+            "ignore-whitespace on: comparison still runs");
+        SetChecked(window, "IgnoreWhitespaceCheck", false);
+        ById(window, "FileCompareButton")?.AsButton().Invoke();
+        Thread.Sleep(500);
+    });
+
+    Section("line compare dialog", () =>
+    {
+        var items = ById(window, "RowsList")!
+            .FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem));
+        Check(items.Length == 4, $"rows present for line compare (actual: {items.Length})");
+        DoubleClick(items[1]);
+        var dlg = WaitForTitle(app, automation, "行比較");
+        Check(dlg is not null, "line compare window opens on double-click");
+        if (dlg is not null)
+        {
+            var ok = ById(dlg, "LineCompareOkButton") ?? ButtonByName(dlg, "OK");
+            Check(ok is not null, "line compare has an OK button");
+            ok?.AsButton().Invoke();
+            Thread.Sleep(500);
+            Check(app.GetAllTopLevelWindows(automation).All(w => w.Title != "行比較"),
+                "line compare window closes");
+        }
+    });
+
+    Section("save report", () =>
+    {
+        if (File.Exists(reportPath)) File.Delete(reportPath);
+        ById(window, "SaveReportButton")?.AsButton().Invoke();
+        var dlg = WaitForDialog(app, automation);
+        Check(dlg is not null, "save dialog opens");
+        if (dlg is not null)
+        {
+            Check(SetDialogFileName(dlg, reportPath), "save dialog accepts a file name");
+            var save = ButtonByName(dlg, "保存");
+            Check(save is not null, "save dialog has a save button");
+            save?.AsButton().Invoke();
+            var written = WaitFor(() => File.Exists(reportPath) ? reportPath : null, 10);
+            Check(written is not null, "report file is written");
+            if (written is not null)
+            {
+                var lines = File.ReadAllLines(reportPath);
+                Check(lines.Any(l => l.Contains("SymplyDiff 比較結果")), "report has the header");
+                Check(lines.Any(l => l.StartsWith("[!]")) && lines.Any(l => l.StartsWith("[=]")),
+                    "report lists changed and equal rows");
+            }
+        }
+        // 「差分のみ」ON のレポートには [=]（同じ行）が載らない
+        SetChecked(window, "DiffOnlyCheck", true);
+        if (File.Exists(reportPath)) File.Delete(reportPath);
+        ById(window, "SaveReportButton")?.AsButton().Invoke();
+        var dlg2 = WaitForDialog(app, automation);
+        Check(dlg2 is not null, "save dialog opens (diff-only)");
+        if (dlg2 is not null)
+        {
+            SetDialogFileName(dlg2, reportPath);
+            ButtonByName(dlg2, "保存")?.AsButton().Invoke();
+            var written2 = WaitFor(() => File.Exists(reportPath) ? reportPath : null, 10);
+            Check(written2 is not null, "diff-only report is written");
+            if (written2 is not null)
+                Check(!File.ReadAllLines(reportPath).Any(l => l.StartsWith("[=]")),
+                    "diff-only report omits equal rows");
+        }
+        SetChecked(window, "DiffOnlyCheck", false);
+    });
+
+    Section("open file dialogs", () =>
+    {
+        ById(window, "OpenLeftFileButton")?.AsButton().Invoke();
+        var dlg = WaitForDialog(app, automation);
+        Check(dlg is not null, "open dialog opens (left)");
+        if (dlg is not null)
+        {
+            Check(SetDialogFileName(dlg, fileB), "open dialog accepts a file name");
+            var open = ButtonByName(dlg, "開く");
+            Check(open is not null, "open dialog has an open button");
+            open?.AsButton().Invoke();
+            Thread.Sleep(800);
+            Check(GetText(window, "FileLeftPathBox") == fileB,
+                "left path updated from the open dialog");
+            SetText(window, "FileLeftPathBox", fileA);
+            ById(window, "FileCompareButton")?.AsButton().Invoke();
+            Thread.Sleep(800);
+            Check(TextOf(window, "StatusText").Contains("変更 1"),
+                "comparison restored after the open dialog");
+        }
+        ById(window, "OpenRightFileButton")?.AsButton().Invoke();
+        var dlg2 = WaitForDialog(app, automation);
+        Check(dlg2 is not null, "open dialog opens (right)");
+        if (dlg2 is not null)
+        {
+            ButtonByName(dlg2, "キャンセル")?.AsButton().Invoke();
+            Thread.Sleep(500);
+        }
+    });
+
+    Section("settings presets and OK", () =>
+    {
+        ById(window, "SettingsButton")?.AsButton().Invoke();
+        var dlg = WaitForTitle(app, automation, "設定");
+        Check(dlg is not null, "settings dialog reopens");
+        if (dlg is not null)
+        {
+            var tab = dlg.FindAllDescendants(cf => cf.ByControlType(ControlType.TabItem))
+                .FirstOrDefault(t => t.Name == "エディタ");
+            Check(tab is not null, "editor tab found");
+            tab?.AsTabItem().Select();
+            Thread.Sleep(600);
+            ById(dlg, "PresetVsCodeButton")?.AsButton().Invoke();
+            Check(GetText(dlg, "SettingsEditorBox").StartsWith("code"),
+                "VS Code preset fills the editor box");
+            ById(dlg, "PresetHidemaruButton")?.AsButton().Invoke();
+            Check(GetText(dlg, "SettingsEditorBox").StartsWith("Hidemaru"),
+                "Hidemaru preset fills the editor box");
+            ById(dlg, "PresetSakuraButton")?.AsButton().Invoke();
+            Check(GetText(dlg, "SettingsEditorBox").StartsWith("sakura"),
+                "Sakura preset fills the editor box");
+            ById(dlg, "PresetNotepadButton")?.AsButton().Invoke();
+            Check(GetText(dlg, "SettingsEditorBox") == "notepad.exe %P",
+                "Notepad preset fills the editor box");
+            var ok = ById(dlg, "SettingsOkButton") ?? ButtonByName(dlg, "OK");
+            Check(ok is not null, "settings OK button found");
+            ok?.AsButton().Invoke();
+            Thread.Sleep(600);
+            Check(app.GetAllTopLevelWindows(automation).All(w => w.Title != "設定"),
+                "settings dialog closes on OK");
+            Check(!app.HasExited, "app survives settings OK");
+        }
+    });
+
+    Section("file view folder-compare button", () =>
+    {
+        ById(window, "FileFolderCompareButton")?.AsButton().Invoke();
+        var root = WaitFor(() => ById(window, "FolderCompareRoot"), 10);
+        Check(root is not null, "folder compare opens from the file view button");
+        if (root is not null)
+        {
+            Check(CloseMdiChildOf(root), "folder child from file view closes");
+            Thread.Sleep(500);
+        }
+    });
+
+    Section("shell binary compare", () =>
+    {
+        ById(window, "ShellBinaryCompareButton")?.AsButton().Invoke();
+        var st = WaitFor(() =>
+        {
+            var el = ById(window, "BinaryStatusText");
+            return el is not null && el.Name.Contains("ファイルを2つ選んで") ? el : null;
+        }, 10);
+        Check(st is not null, "shell binary compare opens an empty binary view");
+        ById(window, "BinaryCompareGoButton")?.AsButton().Invoke();
+        Thread.Sleep(500);
+        Check(TextOf(window, "BinaryStatusText").Contains("左右両方のファイルを指定してください"),
+            "binary compare warns when paths are empty");
+        ById(window, "BinaryOpenLeftButton")?.AsButton().Invoke();
+        var dlg = WaitForDialog(app, automation);
+        Check(dlg is not null, "binary open dialog opens (left)");
+        if (dlg is not null)
+        {
+            ButtonByName(dlg, "キャンセル")?.AsButton().Invoke();
+            Thread.Sleep(500);
+        }
+        ById(window, "BinaryOpenRightButton")?.AsButton().Invoke();
+        var dlg2 = WaitForDialog(app, automation);
+        Check(dlg2 is not null, "binary open dialog opens (right)");
+        if (dlg2 is not null)
+        {
+            ButtonByName(dlg2, "キャンセル")?.AsButton().Invoke();
+            Thread.Sleep(500);
+        }
+        var binList = ById(window, "BinaryRowsList");
+        Check(binList is not null && CloseMdiChildOf(binList),
+            "shell binary MDI child closes");
+    });
+
+    Check(!app.HasExited, "app alive at the end of the full sweep");
 }
 finally
 {

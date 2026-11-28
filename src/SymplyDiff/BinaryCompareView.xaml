@@ -15,8 +15,8 @@
                     <ColumnDefinition Width="72" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="左:" VerticalAlignment="Center" />
-                <TextBox x:Name="LeftPathBox" Grid.Column="1" Margin="0,0,4,0" />
-                <Button Grid.Column="2" Content="開く..." Click="OpenLeft_Click" />
+                <TextBox x:Name="LeftPathBox" AutomationProperties.AutomationId="BinaryLeftPathBox" Grid.Column="1" Margin="0,0,4,0" />
+                <Button Grid.Column="2" Content="開く..." AutomationProperties.AutomationId="BinaryOpenLeftButton" Click="OpenLeft_Click" />
             </Grid>
             <Grid Margin="0,0,0,6">
                 <Grid.ColumnDefinitions>
@@ -25,13 +25,13 @@
                     <ColumnDefinition Width="72" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="右:" VerticalAlignment="Center" />
-                <TextBox x:Name="RightPathBox" Grid.Column="1" Margin="0,0,4,0" />
-                <Button Grid.Column="2" Content="開く..." Click="OpenRight_Click" />
+                <TextBox x:Name="RightPathBox" AutomationProperties.AutomationId="BinaryRightPathBox" Grid.Column="1" Margin="0,0,4,0" />
+                <Button Grid.Column="2" Content="開く..." AutomationProperties.AutomationId="BinaryOpenRightButton" Click="OpenRight_Click" />
             </Grid>
             <StackPanel Orientation="Horizontal">
-                <Button Content="比較" Width="72" Margin="0,0,8,0" Click="Compare_Click" />
-                <Button Content="前の相違" Margin="0,0,4,0" Click="PrevDiff_Click" />
-                <Button Content="次の相違" Margin="0,0,16,0" Click="NextDiff_Click" />
+                <Button Content="比較" Width="72" Margin="0,0,8,0" AutomationProperties.AutomationId="BinaryCompareGoButton" Click="Compare_Click" />
+                <Button Content="前の相違" Margin="0,0,4,0" AutomationProperties.AutomationId="BinaryPrevDiffButton" Click="PrevDiff_Click" />
+                <Button Content="次の相違" Margin="0,0,16,0" AutomationProperties.AutomationId="BinaryNextDiffButton" Click="NextDiff_Click" />
                 <TextBlock Text="16バイト／行の16進ダンプで比較します（テキストとして読めないファイル向け）"
                            VerticalAlignment="Center" Foreground="Gray" />
             </StackPanel>

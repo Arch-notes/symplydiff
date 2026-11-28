@@ -16,8 +16,8 @@
                     <ColumnDefinition Width="96" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="左:" VerticalAlignment="Center" />
-                <TextBox x:Name="LeftDirBox" Grid.Column="1" Margin="0,0,4,0" />
-                <Button Grid.Column="2" Content="参照..." Click="PickLeft_Click" />
+                <TextBox x:Name="LeftDirBox" AutomationProperties.AutomationId="FolderLeftDirBox" Grid.Column="1" Margin="0,0,4,0" />
+                <Button Grid.Column="2" Content="参照..." AutomationProperties.AutomationId="FolderPickLeftButton" Click="PickLeft_Click" />
             </Grid>
             <Grid Margin="0,0,0,6">
                 <Grid.ColumnDefinitions>
@@ -26,18 +26,18 @@
                     <ColumnDefinition Width="96" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="右:" VerticalAlignment="Center" />
-                <TextBox x:Name="RightDirBox" Grid.Column="1" Margin="0,0,4,0" />
-                <Button Grid.Column="2" Content="参照..." Click="PickRight_Click" />
+                <TextBox x:Name="RightDirBox" AutomationProperties.AutomationId="FolderRightDirBox" Grid.Column="1" Margin="0,0,4,0" />
+                <Button Grid.Column="2" Content="参照..." AutomationProperties.AutomationId="FolderPickRightButton" Click="PickRight_Click" />
             </Grid>
             <StackPanel Orientation="Horizontal">
-                <Button Content="比較" Width="72" Margin="0,0,8,0" Click="Compare_Click" />
+                <Button Content="比較" Width="72" Margin="0,0,8,0" AutomationProperties.AutomationId="FolderCompareButton" Click="Compare_Click" />
                 <TextBlock Text="フォルダ行のダブルクリックで別ウィンドウで中へ（閉じると戻ります）、ファイル行でファイル比較を開きます"
                            VerticalAlignment="Center" Foreground="Gray" />
             </StackPanel>
         </StackPanel>
 
         <StatusBar DockPanel.Dock="Bottom">
-            <TextBlock x:Name="StatusText" Text="フォルダを2つ選んで「比較」を押してください" />
+            <TextBlock x:Name="StatusText" AutomationProperties.AutomationId="FolderStatusText" Text="フォルダを2つ選んで「比較」を押してください" />
         </StatusBar>
 
         <!-- 列見出し -->
@@ -64,7 +64,7 @@
                        Cursor="Hand" Tag="RightDate" MouseLeftButtonDown="Header_MouseLeftButtonDown" />
         </Grid>
 
-        <ListBox x:Name="RowsList" Margin="8,0,8,8"
+        <ListBox x:Name="RowsList" AutomationProperties.AutomationId="FolderRowsList" Margin="8,0,8,8"
                  FontFamily="Consolas, 'MS Gothic', monospace" FontSize="13"
                  HorizontalContentAlignment="Stretch"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"

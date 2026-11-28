@@ -6,8 +6,8 @@
     <DockPanel Margin="12">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
                     HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button Content="OK" Width="80" Margin="0,0,8,0" IsDefault="True" Click="Ok_Click" />
-            <Button Content="キャンセル" Width="80" IsCancel="True" />
+            <Button Content="OK" Width="80" Margin="0,0,8,0" IsDefault="True" AutomationProperties.AutomationId="SettingsOkButton" Click="Ok_Click" />
+            <Button Content="キャンセル" AutomationProperties.AutomationId="SettingsCancelButton" Width="80" IsCancel="True" />
         </StackPanel>
         <TabControl>
             <TabItem Header="比較">
@@ -83,15 +83,15 @@
             <TabItem Header="エディタ">
                 <StackPanel Margin="8">
                     <TextBlock Text="外部エディタ（起動テンプレート）" FontWeight="Bold" Margin="0,0,0,4" />
-                    <TextBox x:Name="ExternalEditorBox" Margin="0,0,0,4" />
+                    <TextBox x:Name="ExternalEditorBox" AutomationProperties.AutomationId="SettingsEditorBox" Margin="0,0,0,4" />
                     <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,8"
                                Text="%P = ファイルパス、%L = 行番号（選択行）。パスに空白を含む場合は &quot;%P&quot; と引用符で囲んでください。" />
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                         <TextBlock Text="プリセット:" VerticalAlignment="Center" Margin="0,0,8,0" />
-                        <Button Content="メモ帳" Margin="0,0,4,0" Click="PresetNotepad_Click" />
-                        <Button Content="VS Code" Margin="0,0,4,0" Click="PresetVsCode_Click" />
-                        <Button Content="秀丸" Margin="0,0,4,0" Click="PresetHidemaru_Click" />
-                        <Button Content="サクラエディタ" Click="PresetSakura_Click" />
+                        <Button Content="メモ帳" Margin="0,0,4,0" AutomationProperties.AutomationId="PresetNotepadButton" Click="PresetNotepad_Click" />
+                        <Button Content="VS Code" Margin="0,0,4,0" AutomationProperties.AutomationId="PresetVsCodeButton" Click="PresetVsCode_Click" />
+                        <Button Content="秀丸" Margin="0,0,4,0" AutomationProperties.AutomationId="PresetHidemaruButton" Click="PresetHidemaru_Click" />
+                        <Button Content="サクラエディタ" AutomationProperties.AutomationId="PresetSakuraButton" Click="PresetSakura_Click" />
                     </StackPanel>
                     <TextBlock Foreground="Gray" TextWrapping="Wrap"
                                Text="VS Code は結果リストの右クリックから「VS Code で差分表示」（code --diff）も使えます。プリセットは目安なので、インストール先に合わせて編集してください。" />
