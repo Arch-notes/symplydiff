@@ -87,13 +87,13 @@ Window[] AllWindows(Application app, UIA3Automation automation, Window main)
 
 void DumpWindows(Application app, UIA3Automation automation, Window main)
 {
-    var seen = new HashSet<int>();
+    var seen = new HashSet<IntPtr>();
     var parts = new List<string>();
     foreach (var w in AllWindows(app, automation, main))
     {
-        int h = 0;
+        IntPtr h = IntPtr.Zero;
         try { h = w.Properties.NativeWindowHandle.ValueOrDefault; } catch { /* ignore */ }
-        if (h != 0 && !seen.Add(h)) continue; // ModalWindows と重複する分を除く
+        if (h != IntPtr.Zero && !seen.Add(h)) continue; // ModalWindows と重複する分を除く
         var extra = w.ClassName == "#32770" ? $" file='{ReadDialogFileName(w)}'" : "";
         parts.Add($"{w.Title} [{w.ClassName}]{extra}");
     }
