@@ -114,6 +114,7 @@ try
         Check(binaryButton is not null, "binary button found");
         binaryButton?.AsButton().Invoke();
         Thread.Sleep(1000);
+        Console.WriteLine($"  diag: after binary click, app exited = {app.HasExited}");
         Check(!app.HasExited, "app survives opening binary compare");
         if (!app.HasExited)
         {
@@ -122,9 +123,22 @@ try
                 var el = window.FindFirstDescendant(cf => cf.ByAutomationId("BinaryStatusText"));
                 return el is not null && el.Name.Contains("相違") ? el : null;
             }, 10);
+            Console.WriteLine($"  diag: after binary wait, app exited = {app.HasExited}");
             Check(binaryStatus is not null, "binary compare shows difference summary");
             var binaryList = window.FindFirstDescendant(cf => cf.ByAutomationId("BinaryRowsList"));
             Check(binaryList is not null, "binary rows list found");
+            if (binaryList is null)
+            {
+                var titles = app.GetAllTopLevelWindows(automation)
+                    .Select(w => $"{w.Title} [{w.ClassName}]");
+                Console.WriteLine($"  diag: top-level windows = {string.Join(" | ", titles)}");
+                var crashLog = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "SymplyDiff", "crash.log");
+                Console.WriteLine(File.Exists(crashLog)
+                    ? $"  diag: crash.log:\n{File.ReadAllText(crashLog)}"
+                    : "  diag: no crash.log");
+            }
         }
     }
     catch (Exception ex)
