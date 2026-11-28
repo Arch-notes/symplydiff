@@ -87,9 +87,29 @@ Window[] AllWindows(Application app, UIA3Automation automation, Window main)
 
 void DumpWindows(Application app, UIA3Automation automation, Window main)
 {
-    var desc = AllWindows(app, automation, main)
-        .Select(w => $"{w.Title} [{w.ClassName}]");
-    Console.WriteLine($"  diag: windows = {string.Join(" | ", desc)}");
+    var seen = new HashSet<int>();
+    var parts = new List<string>();
+    foreach (var w in AllWindows(app, automation, main))
+    {
+        int h = 0;
+        try { h = w.Properties.NativeWindowHandle.ValueOrDefault; } catch { /* ignore */ }
+        if (h != 0 && !seen.Add(h)) continue; // ModalWindows と重複する分を除く
+        var extra = w.ClassName == "#32770" ? $" file='{ReadDialogFileName(w)}'" : "";
+        parts.Add($"{w.Title} [{w.ClassName}]{extra}");
+    }
+    Console.WriteLine($"  diag: windows = {string.Join(" | ", parts)}");
+}
+
+string? ReadDialogFileName(Window dlg)
+{
+    try
+    {
+        var combo = dlg.FindFirstDescendant(cf => cf.ByAutomationId("1148"));
+        var edit = combo?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit));
+        if (edit is not null) return edit.AsTextBox().Text;
+        return combo?.Patterns.Value.PatternOrDefault?.Value;
+    }
+    catch { return null; }
 }
 
 Window? WaitForDialog(Application app, UIA3Automation automation, Window main, int seconds = 15) =>
@@ -102,29 +122,27 @@ Window? WaitForTitle(Application app, UIA3Automation automation, Window main, st
 
 bool SetDialogFileName(Window dlg, string path)
 {
-    // ファイル名欄はコンボボックス（id 1148）。ValuePattern の SetValue では
-    // ダイアログ側に確定しないことがあるため、中の Edit へ実際にタイプして読み戻す。
+    // ファイル名欄はコンボボックス（id 1148）。既定名（SymplyDiff-report.txt 等）が
+    // 入っているため、成功判定は「末尾一致」ではなくフルパスの完全一致で見る。
     var combo = dlg.FindFirstDescendant(cf => cf.ByAutomationId("1148"));
     var edit = combo?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit))
         ?? dlg.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit)).LastOrDefault();
-    if (edit is null) return false;
-    try { edit.Focus(); } catch { /* ignore */ }
-    try
+    if (edit is null && combo is null) return false;
+    // 1) Edit へ実際にタイプする
+    if (edit is not null)
     {
-        edit.AsTextBox().Enter(path);
+        try { edit.Focus(); edit.AsTextBox().Enter(path); } catch { /* 次の手段へ */ }
+        if (ReadDialogFileName(dlg) == path) return true;
     }
-    catch
+    // 2) コンボ自体へ ValuePattern.SetValue
+    var v = (combo ?? edit)?.Patterns.Value.PatternOrDefault;
+    if (v is not null)
     {
-        var v = (combo ?? edit).Patterns.Value.PatternOrDefault;
-        if (v is null) return false;
-        try { v.SetValue(path); } catch { return false; }
+        try { v.SetValue(path); } catch { /* 判定へ */ }
+        if (ReadDialogFileName(dlg) == path) return true;
     }
-    try
-    {
-        var now = edit.AsTextBox().Text;
-        return now is not null && now.EndsWith(Path.GetFileName(path));
-    }
-    catch { return true; }
+    Console.WriteLine($"  diag: filename set failed, current = '{ReadDialogFileName(dlg)}'");
+    return false;
 }
 
 // MDI 子の ✕ ボタンを、その子の中身要素から祖先をたどって探して押す
