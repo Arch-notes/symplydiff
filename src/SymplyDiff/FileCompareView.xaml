@@ -65,7 +65,7 @@
                 <CheckBox x:Name="DiffOnlyCheck" Content="差分のみ"
                           VerticalAlignment="Center" Margin="0,0,16,0" />
                 <Button Content="フォルダ比較" Margin="0,0,8,0" Click="FolderCompare_Click" />
-                <Button Content="バイナリ" Margin="0,0,8,0" Click="BinaryCompare_Click" />
+                <Button Content="バイナリ" Margin="0,0,8,0" AutomationProperties.AutomationId="BinaryCompareButton" Click="BinaryCompare_Click" />
                 <Button Content="設定" AutomationProperties.AutomationId="SettingsButton" Click="Settings_Click" />
             </StackPanel>
         </StackPanel>

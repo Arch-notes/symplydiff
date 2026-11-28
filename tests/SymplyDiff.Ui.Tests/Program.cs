@@ -105,6 +105,35 @@ try
         Check(closed, "settings dialog closes");
     }
 
+    // バイナリ比較（Issue #1 の再現テスト）: ファイル比較の「バイナリ」ボタンで
+    // MDI 子が開き、相違サマリが表示される。アプリが落ちたら FAIL として記録する。
+    try
+    {
+        var binaryButton = window.FindFirstDescendant(
+            cf => cf.ByAutomationId("BinaryCompareButton"));
+        Check(binaryButton is not null, "binary button found");
+        binaryButton?.AsButton().Invoke();
+        Thread.Sleep(1000);
+        Check(!app.HasExited, "app survives opening binary compare");
+        if (!app.HasExited)
+        {
+            var binaryStatus = WaitFor(() =>
+            {
+                var el = window.FindFirstDescendant(cf => cf.ByAutomationId("BinaryStatusText"));
+                return el is not null && el.Name.Contains("相違") ? el : null;
+            }, 10);
+            Check(binaryStatus is not null, "binary compare shows difference summary");
+            var binaryList = window.FindFirstDescendant(cf => cf.ByAutomationId("BinaryRowsList"));
+            Check(binaryList is not null, "binary rows list found");
+        }
+    }
+    catch (Exception ex)
+    {
+        failed++;
+        Console.WriteLine($"  FAIL: binary compare threw: {ex.GetType().Name}: {ex.Message}");
+        Console.WriteLine($"  diag: app exited = {app.HasExited}");
+    }
+
     var shellFolderButton = window.FindFirstDescendant(
         cf => cf.ByAutomationId("ShellFolderCompareButton"));
     Check(shellFolderButton is not null, "shell folder-compare button found");
