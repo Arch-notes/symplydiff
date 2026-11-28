@@ -102,17 +102,29 @@ Window? WaitForTitle(Application app, UIA3Automation automation, Window main, st
 
 bool SetDialogFileName(Window dlg, string path)
 {
-    var edit = dlg.FindFirstDescendant(cf => cf.ByAutomationId("1148"))
+    // ファイル名欄はコンボボックス（id 1148）。ValuePattern の SetValue では
+    // ダイアログ側に確定しないことがあるため、中の Edit へ実際にタイプして読み戻す。
+    var combo = dlg.FindFirstDescendant(cf => cf.ByAutomationId("1148"));
+    var edit = combo?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit))
         ?? dlg.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit)).LastOrDefault();
     if (edit is null) return false;
+    try { edit.Focus(); } catch { /* ignore */ }
     try
     {
-        var v = edit.Patterns.Value.PatternOrDefault;
-        if (v is not null) { v.SetValue(path); return true; }
+        edit.AsTextBox().Enter(path);
     }
-    catch { /* Value パターンが使えなければ入力で試す */ }
-    try { edit.AsTextBox().Enter(path); return true; }
-    catch { return false; }
+    catch
+    {
+        var v = (combo ?? edit).Patterns.Value.PatternOrDefault;
+        if (v is null) return false;
+        try { v.SetValue(path); } catch { return false; }
+    }
+    try
+    {
+        var now = edit.AsTextBox().Text;
+        return now is not null && now.EndsWith(Path.GetFileName(path));
+    }
+    catch { return true; }
 }
 
 // MDI 子の ✕ ボタンを、その子の中身要素から祖先をたどって探して押す
@@ -442,6 +454,7 @@ try
             save?.AsButton().Invoke();
             var written = WaitFor(() => File.Exists(reportPath) ? reportPath : null, 10);
             Check(written is not null, "report file is written");
+            if (written is null) DumpWindows(app, automation, window);
             if (written is not null)
             {
                 var lines = File.ReadAllLines(reportPath);
@@ -462,6 +475,7 @@ try
             ButtonByAnyName(dlg2, "保存", "Save")?.AsButton().Invoke();
             var written2 = WaitFor(() => File.Exists(reportPath) ? reportPath : null, 10);
             Check(written2 is not null, "diff-only report is written");
+            if (written2 is null) DumpWindows(app, automation, window);
             if (written2 is not null)
                 Check(!File.ReadAllLines(reportPath).Any(l => l.StartsWith("[=]")),
                     "diff-only report omits equal rows");
