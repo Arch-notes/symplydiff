@@ -64,10 +64,10 @@
                         <TextBlock Grid.Column="0" Text="{Binding Offset, StringFormat=X8}"
                                    Foreground="Gray" TextAlignment="Right" Margin="0,0,8,0" />
                         <TextBlock Grid.Column="1">
-                            <Run Text="{Binding LeftHex}" /><Run Text="  " /><Run Text="{Binding LeftAscii}" Foreground="Gray" />
+                            <Run Text="{Binding LeftHex, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding LeftAscii, Mode=OneWay}" Foreground="Gray" />
                         </TextBlock>
                         <TextBlock Grid.Column="2">
-                            <Run Text="{Binding RightHex}" /><Run Text="  " /><Run Text="{Binding RightAscii}" Foreground="Gray" />
+                            <Run Text="{Binding RightHex, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding RightAscii, Mode=OneWay}" Foreground="Gray" />
                         </TextBlock>
                     </Grid>
                 </DataTemplate>
