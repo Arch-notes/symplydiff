@@ -57,9 +57,17 @@ string TextOf(AutomationElement root, string id) => ById(root, id)?.Name ?? "";
 bool SetText(AutomationElement root, string id, string text)
 {
     var el = ById(root, id) ?? throw new InvalidOperationException($"element {id} not found");
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < 3; i++)
     {
-        el.AsTextBox().Enter(text);
+        try
+        {
+            // キーストローク模擬は競合で文字が欠けたり混ざったりするため、
+            // ValuePattern.SetValue（原子的）を優先する
+            var v = el.Patterns.Value.PatternOrDefault;
+            if (v is not null) v.SetValue(text);
+            else { el.Focus(); el.AsTextBox().Enter(text); }
+        }
+        catch { /* リトライへ */ }
         Thread.Sleep(300);
         try { if (el.AsTextBox().Text == text) return true; } catch { /* リトライへ */ }
     }
