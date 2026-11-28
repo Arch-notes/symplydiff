@@ -47,6 +47,10 @@ AutomationElement? ButtonByName(AutomationElement root, string name) =>
     root.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
         .FirstOrDefault(b => b.Name == name);
 
+// OS のコモンダイアログのボタン名は OS の言語で変わる（CI ランナーは英語）ため候補を複数持つ
+AutomationElement? ButtonByAnyName(AutomationElement root, params string[] names) =>
+    names.Select(n => ButtonByName(root, n)).FirstOrDefault(b => b is not null);
+
 string TextOf(AutomationElement root, string id) => ById(root, id)?.Name ?? "";
 
 void SetText(AutomationElement root, string id, string text)
@@ -325,7 +329,7 @@ try
         if (dlg is null) DumpWindows(app, automation, window);
         if (dlg is not null)
         {
-            var cancel = ButtonByName(dlg, "キャンセル");
+            var cancel = ButtonByAnyName(dlg, "キャンセル", "Cancel");
             Check(cancel is not null, "folder browser dialog has cancel");
             cancel?.AsButton().Invoke();
             Thread.Sleep(500);
@@ -337,7 +341,7 @@ try
         Check(dlg2 is not null, "folder browser dialog opens (right)");
         if (dlg2 is not null)
         {
-            ButtonByName(dlg2, "キャンセル")?.AsButton().Invoke();
+            ButtonByAnyName(dlg2, "キャンセル", "Cancel")?.AsButton().Invoke();
             Thread.Sleep(500);
         }
     });
@@ -433,7 +437,7 @@ try
         if (dlg is not null)
         {
             Check(SetDialogFileName(dlg, reportPath), "save dialog accepts a file name");
-            var save = ButtonByName(dlg, "保存");
+            var save = ButtonByAnyName(dlg, "保存", "Save");
             Check(save is not null, "save dialog has a save button");
             save?.AsButton().Invoke();
             var written = WaitFor(() => File.Exists(reportPath) ? reportPath : null, 10);
@@ -455,7 +459,7 @@ try
         if (dlg2 is not null)
         {
             SetDialogFileName(dlg2, reportPath);
-            ButtonByName(dlg2, "保存")?.AsButton().Invoke();
+            ButtonByAnyName(dlg2, "保存", "Save")?.AsButton().Invoke();
             var written2 = WaitFor(() => File.Exists(reportPath) ? reportPath : null, 10);
             Check(written2 is not null, "diff-only report is written");
             if (written2 is not null)
@@ -474,7 +478,7 @@ try
         if (dlg is not null)
         {
             Check(SetDialogFileName(dlg, fileB), "open dialog accepts a file name");
-            var open = ButtonByName(dlg, "開く");
+            var open = ButtonByAnyName(dlg, "開く", "Open");
             Check(open is not null, "open dialog has an open button");
             open?.AsButton().Invoke();
             Thread.Sleep(800);
@@ -491,7 +495,7 @@ try
         Check(dlg2 is not null, "open dialog opens (right)");
         if (dlg2 is not null)
         {
-            ButtonByName(dlg2, "キャンセル")?.AsButton().Invoke();
+            ButtonByAnyName(dlg2, "キャンセル", "Cancel")?.AsButton().Invoke();
             Thread.Sleep(500);
         }
     });
@@ -561,7 +565,7 @@ try
         Check(dlg is not null, "binary open dialog opens (left)");
         if (dlg is not null)
         {
-            ButtonByName(dlg, "キャンセル")?.AsButton().Invoke();
+            ButtonByAnyName(dlg, "キャンセル", "Cancel")?.AsButton().Invoke();
             Thread.Sleep(500);
         }
         ById(window, "BinaryOpenRightButton")?.AsButton().Invoke();
@@ -569,7 +573,7 @@ try
         Check(dlg2 is not null, "binary open dialog opens (right)");
         if (dlg2 is not null)
         {
-            ButtonByName(dlg2, "キャンセル")?.AsButton().Invoke();
+            ButtonByAnyName(dlg2, "キャンセル", "Cancel")?.AsButton().Invoke();
             Thread.Sleep(500);
         }
         var binList = ById(window, "BinaryRowsList");
