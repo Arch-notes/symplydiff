@@ -15,7 +15,8 @@ public static class MoveDetector
 {
     public static List<MovedBlock> Detect(
         IReadOnlyList<string> oldLines, IReadOnlyList<string> newLines,
-        IReadOnlyList<LineOp> ops, DiffOptions options)
+        IReadOnlyList<LineOp> ops, DiffOptions options,
+        CancellationToken token = default)
     {
         var blocks = new List<MovedBlock>();
         if (!options.DetectMoves) return blocks;
@@ -43,9 +44,11 @@ public static class MoveDetector
 
         while (true)
         {
+            token.ThrowIfCancellationRequested();
             int bestLen = 0, bestI = -1, bestJ = -1;
             for (int i = 0; i < del.Count; i++)
             {
+                if ((i & 255) == 0) token.ThrowIfCancellationRequested();
                 if (delUsed[i]) continue;
                 if (!insByKey.TryGetValue(del[i].Key, out var candidates)) continue;
                 foreach (int j in candidates)

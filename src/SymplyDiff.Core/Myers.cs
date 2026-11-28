@@ -18,16 +18,21 @@ public readonly record struct DiffOp(DiffKind Kind, int OldIndex, int NewIndex);
 internal static class Myers
 {
     public static List<DiffOp> Compute<T>(
-        IReadOnlyList<T> a, IReadOnlyList<T> b, IEqualityComparer<T>? comparer = null)
+        IReadOnlyList<T> a, IReadOnlyList<T> b, IEqualityComparer<T>? comparer = null,
+        CancellationToken token = default)
     {
         comparer ??= EqualityComparer<T>.Default;
         var ops = new List<DiffOp>();
+        token.ThrowIfCancellationRequested();
 
         // 共通接頭
         int prefix = 0;
         int minLen = Math.Min(a.Count, b.Count);
         while (prefix < minLen && comparer.Equals(a[prefix], b[prefix]))
+        {
             prefix++;
+            if ((prefix & 8191) == 0) token.ThrowIfCancellationRequested();
+        }
         for (int i = 0; i < prefix; i++)
             ops.Add(new DiffOp(DiffKind.Equal, i, i));
 
@@ -45,7 +50,7 @@ internal static class Myers
             var bSlice = new T[bMid];
             for (int i = 0; i < aMid; i++) aSlice[i] = a[prefix + i];
             for (int i = 0; i < bMid; i++) bSlice[i] = b[prefix + i];
-            foreach (var op in ComputeCore(aSlice, bSlice, comparer))
+            foreach (var op in ComputeCore(aSlice, bSlice, comparer, token))
             {
                 ops.Add(new DiffOp(
                     op.Kind,
@@ -61,7 +66,8 @@ internal static class Myers
     }
 
     private static List<DiffOp> ComputeCore<T>(
-        IReadOnlyList<T> a, IReadOnlyList<T> b, IEqualityComparer<T> comparer)
+        IReadOnlyList<T> a, IReadOnlyList<T> b, IEqualityComparer<T> comparer,
+        CancellationToken token)
     {
         int n = a.Count, m = b.Count, max = n + m;
         int offset = max;
@@ -71,6 +77,8 @@ internal static class Myers
 
         for (int d = 0; d <= max; d++)
         {
+            // 長い比較の中止（DF の Cancel／ESC 相当）。d の周回ごとに確認する
+            if ((d & 15) == 0) token.ThrowIfCancellationRequested();
             trace.Add((int[])v.Clone());
             for (int k = -d; k <= d; k += 2)
             {

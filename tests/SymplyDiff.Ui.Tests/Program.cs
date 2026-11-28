@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Conditions;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
@@ -523,6 +524,28 @@ try
         Check(st2 is not null, "F5 refresh restores the original result");
     });
 
+    Section("line jump", () =>
+    {
+        ById(window, "LineJumpButton")!.AsButton().Invoke();
+        var dlg = WaitFor(() => AllWindows(app, automation, window)
+            .FirstOrDefault(w => ById(w, "JumpLineBox") is not null), 10);
+        Check(dlg is not null, "line jump dialog opens");
+        if (dlg is null) return;
+        SetText(dlg, "JumpLineBox", "3");
+        ById(dlg, "JumpOkButton")!.AsButton().Invoke();
+        var st = WaitFor(() =>
+        {
+            var el = ById(window, "StatusText");
+            return el is not null && el.Name.Contains("ジャンプしました") ? el : null;
+        }, 10);
+        Check(st is not null, "jump to left line 3 is reported");
+        var items = ById(window, "RowsList")!
+            .FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem));
+        Check(items.Length == 4 &&
+              items[2].Patterns.SelectionItem.PatternOrDefault?.IsSelected == true,
+            "row of left line 3 is selected");
+    });
+
     Section("line compare dialog", () =>
     {
         var items = ById(window, "RowsList")!
@@ -673,6 +696,26 @@ try
         }
     });
 
+    Section("history re-compare", () =>
+    {
+        ById(window, "HistoryButton")!.AsButton().Invoke();
+        // 履歴メニューはポップアップ側に出るため、デスクトップから自プロセス分を探す
+        var cf = automation.ConditionFactory;
+        var item = WaitFor(() => automation.GetDesktop()
+            .FindAllDescendants(new AndCondition(
+                cf.ByControlType(ControlType.MenuItem), cf.ByProcessId(app.ProcessId)))
+            .FirstOrDefault(m => m.Name.Contains("a.txt")), 10);
+        Check(item is not null, "history menu lists the compared pair");
+        if (item is null) return;
+        item.AsMenuItem().Invoke();
+        var st = WaitFor(() =>
+        {
+            var el = ById(window, "StatusText");
+            return el is not null && el.Name.Contains("変更 1") ? el : null;
+        }, 10);
+        Check(st is not null, "history item re-compares the pair");
+    });
+
     Section("file view folder-compare button", () =>
     {
         ById(window, "FileFolderCompareButton")?.AsButton().Invoke();
@@ -683,6 +726,72 @@ try
             Check(CloseMdiChildOf(root), "folder child from file view closes");
             Thread.Sleep(500);
         }
+    });
+
+    Section("open folders in explorer", () =>
+    {
+        ById(window, "ShellFolderCompareButton")!.AsButton().Invoke();
+        var folder = WaitFor(() => ById(window, "FolderCompareRoot"), 10);
+        Check(folder is not null, "folder child opens for explorer test");
+        if (folder is null) return;
+        SetText(folder, "FolderLeftDirBox", dirA.FullName);
+        SetText(folder, "FolderRightDirBox", dirB.FullName);
+        ById(folder, "FolderOpenLeftExplorerButton")!.AsButton().Invoke();
+        Thread.Sleep(1500);
+        Check(!app.HasExited, "app survives opening left folder in explorer");
+        ById(folder, "FolderOpenRightExplorerButton")!.AsButton().Invoke();
+        Thread.Sleep(1500);
+        Check(!app.HasExited, "app survives opening right folder in explorer");
+        // 開いたエクスプローラは閉じておく（後続の邪魔をしない）
+        foreach (var w in automation.GetDesktop().FindAllChildren(cf => cf.ByClassName("CabinetWClass")))
+        {
+            try { w.AsWindow().Close(); } catch { /* 閉じられなくても続行 */ }
+        }
+        Check(CloseMdiChildOf(folder), "explorer-test folder child closes");
+    });
+
+    Section("cancel long folder compare", () =>
+    {
+        // 内容比較（ハッシュ）が時間のかかるフィクスチャ: 2000ファイル×256KB を両側に
+        var bigL = Directory.CreateDirectory(Path.Combine(tempDir.FullName, "bigL"));
+        var bigR = Directory.CreateDirectory(Path.Combine(tempDir.FullName, "bigR"));
+        var buf = new byte[256 * 1024];
+        for (int i = 0; i < buf.Length; i++) buf[i] = (byte)(i % 251);
+        for (int i = 0; i < 2000; i++)
+        {
+            var name = $"f{i:D4}.bin";
+            File.WriteAllBytes(Path.Combine(bigL.FullName, name), buf);
+            File.WriteAllBytes(Path.Combine(bigR.FullName, name), buf);
+        }
+        ById(window, "ShellFolderCompareButton")!.AsButton().Invoke();
+        var folder = WaitFor(() => ById(window, "FolderCompareRoot"), 10);
+        Check(folder is not null, "folder child opens for cancel test");
+        if (folder is null) return;
+        SetText(folder, "FolderLeftDirBox", bigL.FullName);
+        SetText(folder, "FolderRightDirBox", bigR.FullName);
+        ById(folder, "FolderCompareButton")!.Click();
+        // 「比較中」を捕まえたら ESC で中止する
+        bool sawRunning = false;
+        var deadline = DateTime.Now.AddSeconds(30);
+        while (DateTime.Now < deadline)
+        {
+            var el = ById(folder, "FolderStatusText");
+            if (el is not null && el.Name.Contains("比較中")) { sawRunning = true; break; }
+            if (el is not null && el.Name.Contains("相違")) break;
+            Thread.Sleep(50);
+        }
+        Check(sawRunning, "long compare enters the running state");
+        if (sawRunning)
+        {
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+            var st = WaitFor(() =>
+            {
+                var el = ById(folder, "FolderStatusText");
+                return el is not null && el.Name.Contains("中止しました") ? el : null;
+            }, 20);
+            Check(st is not null, "ESC cancels the running compare");
+        }
+        Check(CloseMdiChildOf(folder), "cancel-test folder child closes");
     });
 
     Section("shell binary compare", () =>

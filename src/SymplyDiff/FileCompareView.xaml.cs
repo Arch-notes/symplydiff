@@ -1,5 +1,7 @@
 using System.IO;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,6 +18,7 @@ public partial class FileCompareView : UserControl
     private List<int> _diffRows = new();
     private DecodedText? _leftDecoded;
     private DecodedText? _rightDecoded;
+    private CancellationTokenSource? _compareCts;
     private readonly AppSettings _settings = AppSettings.Load();
 
     /// <summary>フォルダ比較を開く要求。シェルが MDI 子ウィンドウとして開く。</summary>
@@ -168,11 +171,13 @@ public partial class FileCompareView : UserControl
     /// <summary>終了時にシェルから呼ばれる。パスと比較オプションを保存する（ウィンドウ位置はシェルの担当）。</summary>
     public void SaveState()
     {
-        _settings.LastLeftPath = LeftPathBox.Text.Trim();
-        _settings.LastRightPath = RightPathBox.Text.Trim();
-        _settings.IgnoreWhitespace = IgnoreWhitespaceCheck.IsChecked == true;
-        _settings.IgnoreCase = IgnoreCaseCheck.IsChecked == true;
-        _settings.Save();
+        // 鮮度の新しい設定へ自分の分だけ書き戻す（履歴などを巻き戻さないため）
+        var fresh = AppSettings.Load();
+        fresh.LastLeftPath = LeftPathBox.Text.Trim();
+        fresh.LastRightPath = RightPathBox.Text.Trim();
+        fresh.IgnoreWhitespace = IgnoreWhitespaceCheck.IsChecked == true;
+        fresh.IgnoreCase = IgnoreCaseCheck.IsChecked == true;
+        fresh.Save();
     }
 
     /// <summary>ドロップ等でファイルが渡されたときの入口（2つで即比較、1つは空いている側へ）。</summary>
@@ -220,10 +225,20 @@ public partial class FileCompareView : UserControl
         return dlg.ShowDialog() == true ? dlg.FileName : null;
     }
 
-    private void Compare_Click(object sender, RoutedEventArgs e) => Compare();
-
-    private void Compare()
+    private void Compare_Click(object sender, RoutedEventArgs e)
     {
+        if (_compareCts is not null)
+        {
+            // 比較中は「中止」ボタンとして働く（DF の Cancel 相当）
+            _compareCts.Cancel();
+            return;
+        }
+        Compare();
+    }
+
+    private async void Compare()
+    {
+        if (_compareCts is not null) return; // 比較中は新しい比較を始めない
         var left = LeftPathBox.Text.Trim();
         var right = RightPathBox.Text.Trim();
         if (!File.Exists(left) || !File.Exists(right))
@@ -232,38 +247,52 @@ public partial class FileCompareView : UserControl
             return;
         }
 
+        // UI スレッドで入力を確定させてから、重い処理をバックグラウンドへ渡す
+        var options = new DiffOptions
+        {
+            IgnoreWhitespace = IgnoreWhitespaceCheck.IsChecked == true,
+            IgnoreCase = IgnoreCaseCheck.IsChecked == true,
+            IgnoreTabSpace = _settings.IgnoreTabSpace,
+            CommentMarkers = ParseMarkers(_settings.CommentMarkers),
+            ColumnStart = _settings.ColumnStart,
+            ColumnEnd = _settings.ColumnEnd,
+            DetectMoves = _settings.DetectMoves,
+        };
+        var leftKind = ForcedKind(LeftEncodingBox);
+        var rightKind = ForcedKind(RightEncodingBox);
+        int ls = _settings.LineRangeLeftStart, le = _settings.LineRangeLeftEnd;
+        int rs = _settings.LineRangeRightStart, re = _settings.LineRangeRightEnd;
+
+        _compareCts = new CancellationTokenSource();
+        var token = _compareCts.Token;
+        CompareButton.Content = "中止";
+        StatusText.Text = "比較中...（ESC または「中止」で中止できます）";
         try
         {
-            var options = new DiffOptions
+            var result = await Task.Run(() =>
             {
-                IgnoreWhitespace = IgnoreWhitespaceCheck.IsChecked == true,
-                IgnoreCase = IgnoreCaseCheck.IsChecked == true,
-                IgnoreTabSpace = _settings.IgnoreTabSpace,
-                CommentMarkers = ParseMarkers(_settings.CommentMarkers),
-                ColumnStart = _settings.ColumnStart,
-                ColumnEnd = _settings.ColumnEnd,
-                DetectMoves = _settings.DetectMoves,
-            };
-            _leftDecoded = TextFileCodec.Decode(
-                File.ReadAllBytes(left), ForcedKind(LeftEncodingBox));
-            _rightDecoded = TextFileCodec.Decode(
-                File.ReadAllBytes(right), ForcedKind(RightEncodingBox));
-            var leftLines = SliceLines(_leftDecoded.Lines,
-                _settings.LineRangeLeftStart, _settings.LineRangeLeftEnd, out int leftOffset);
-            var rightLines = SliceLines(_rightDecoded.Lines,
-                _settings.LineRangeRightStart, _settings.LineRangeRightEnd, out int rightOffset);
-            var ops = LineDiff.Compute(leftLines, rightLines, options);
-            var moves = MoveDetector.Detect(leftLines, rightLines, ops, options);
-            _rows = Alignment.Align(ops, moves)
-                .Select(r => r with
-                {
-                    OldLineNumber = r.OldLineNumber is { } o ? o + leftOffset : null,
-                    NewLineNumber = r.NewLineNumber is { } n ? n + rightOffset : null,
-                    MovedCounterpart = r.MovedCounterpart is { } mc
-                        ? mc + (r.OldLineNumber is not null ? rightOffset : leftOffset)
-                        : null,
-                })
-                .ToList();
+                var ld = TextFileCodec.Decode(File.ReadAllBytes(left), leftKind);
+                var rd = TextFileCodec.Decode(File.ReadAllBytes(right), rightKind);
+                var leftLines = SliceLines(ld.Lines, ls, le, out int leftOffset);
+                var rightLines = SliceLines(rd.Lines, rs, re, out int rightOffset);
+                var ops = LineDiff.Compute(leftLines, rightLines, options, token);
+                var moves = MoveDetector.Detect(leftLines, rightLines, ops, options, token);
+                token.ThrowIfCancellationRequested();
+                var rows = Alignment.Align(ops, moves)
+                    .Select(r => r with
+                    {
+                        OldLineNumber = r.OldLineNumber is { } o ? o + leftOffset : null,
+                        NewLineNumber = r.NewLineNumber is { } n ? n + rightOffset : null,
+                        MovedCounterpart = r.MovedCounterpart is { } mc
+                            ? mc + (r.OldLineNumber is not null ? rightOffset : leftOffset)
+                            : null,
+                    })
+                    .ToList();
+                return (ld, rd, rows);
+            });
+            _leftDecoded = result.ld;
+            _rightDecoded = result.rd;
+            _rows = result.rows;
             _diffRows = _rows
                 .Select((row, i) => (row, i))
                 .Where(t => t.row.Kind != RowKind.Equal)
@@ -294,10 +323,21 @@ public partial class FileCompareView : UserControl
                     $"差分 {_diffRows.Count} 行: 変更 {changed} / 追加 {added} / 削除 {removed}{movedNote} {encInfo}{newlineNote}";
                 JumpToDiff(0);
             }
+            AppSettings.RecordHistory("File", left, right);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "比較を中止しました";
         }
         catch (Exception ex)
         {
             StatusText.Text = $"読み込みに失敗しました: {ex.Message}";
+        }
+        finally
+        {
+            _compareCts?.Dispose();
+            _compareCts = null;
+            CompareButton.Content = "比較";
         }
     }
 
@@ -460,6 +500,8 @@ public partial class FileCompareView : UserControl
         var window = new SettingsWindow(_settings) { Owner = Window.GetWindow(this) };
         if (window.ShowDialog() == true)
         {
+            // 履歴は鮮度の新しい方を残す（このビューの保持分は古い可能性がある）
+            _settings.History = AppSettings.Load().History ?? new System.Collections.Generic.List<CompareHistoryEntry>();
             _settings.Save();
             DesignSettings.LoadFrom(_settings);
             ApplyDesign();
@@ -617,7 +659,13 @@ public partial class FileCompareView : UserControl
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F6)
+        if (e.Key == Key.Escape && _compareCts is not null)
+        {
+            // 長い比較の中止（DF の ESC 相当）
+            _compareCts.Cancel();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F6)
         {
             MoveDiff(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -1 : +1);
             e.Handled = true;
@@ -627,6 +675,57 @@ public partial class FileCompareView : UserControl
             // 最新化: ファイルを読み直して再比較（比較ボタンと同じ）
             Compare();
             e.Handled = true;
+        }
+        else if (e.Key == Key.G && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            ShowLineJump();
+            e.Handled = true;
+        }
+    }
+
+    // ---- 行番号へジャンプ（DF の表示メニュー「ファイルの行番号」相当） ----
+    private void LineJump_Click(object sender, RoutedEventArgs e) => ShowLineJump();
+
+    private void ShowLineJump()
+    {
+        if (_rows.Count == 0)
+        {
+            StatusText.Text = "先に比較してください";
+            return;
+        }
+        var dlg = new JumpToLineWindow { Owner = Window.GetWindow(this) };
+        if (dlg.ShowDialog() != true) return;
+        int n = dlg.LineNumber;
+        bool isLeft = dlg.IsLeft;
+        int idx = _rows.FindIndex(r => (isLeft ? r.OldLineNumber : r.NewLineNumber) == n);
+        if (idx < 0)
+        {
+            StatusText.Text = $"{(isLeft ? "左" : "右")}ファイルの {n} 行目は見つかりませんでした";
+            return;
+        }
+        RowsList.SelectedIndex = idx;
+        RowsList.ScrollIntoView(_rows[idx]);
+        StatusText.Text = $"{(isLeft ? "左" : "右")}ファイルの {n} 行目へジャンプしました";
+    }
+
+    // ---- 左右フォルダをエクスプローラで開く（DF の編集メニュー「フォルダ編集」相当） ----
+    private void OpenLeftFolder_Click(object sender, RoutedEventArgs e) =>
+        OpenFolderInExplorer(LeftPathBox.Text.Trim());
+
+    private void OpenRightFolder_Click(object sender, RoutedEventArgs e) =>
+        OpenFolderInExplorer(RightPathBox.Text.Trim());
+
+    private static void OpenFolderInExplorer(string filePath)
+    {
+        var dir = Path.GetDirectoryName(filePath);
+        if (dir is not null && Directory.Exists(dir))
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{dir}\"",
+                UseShellExecute = true,
+            });
         }
     }
 

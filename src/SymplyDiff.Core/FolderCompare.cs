@@ -55,7 +55,8 @@ public sealed record FolderCompareOptions
 public static class FolderCompare
 {
     public static List<FolderEntry> Compare(
-        string leftDir, string rightDir, FolderCompareOptions? options = null)
+        string leftDir, string rightDir, FolderCompareOptions? options = null,
+        CancellationToken token = default)
     {
         options ??= FolderCompareOptions.Default;
         var exts = options.ExtensionSet();
@@ -70,6 +71,7 @@ public static class FolderCompare
         var result = new List<FolderEntry>();
         foreach (var name in names)
         {
+            token.ThrowIfCancellationRequested();
             var l = GetEntry(left, name);
             var r = GetEntry(right, name);
             var leftPath = Path.Combine(leftDir, name);
@@ -89,7 +91,7 @@ public static class FolderCompare
             bool same = (l.IsDirectory, r.IsDirectory) switch
             {
                 (true, true) => !options.Recursive ||
-                                DirectoryEquals(leftPath, rightPath, options),
+                                DirectoryEquals(leftPath, rightPath, options, token),
                 (false, false) => FileEquals(leftPath, rightPath, l.Size, r.Size, options) &&
                                   (!options.CompareModified || l.Modified == r.Modified),
                 _ => false, // 片方フォルダ・片方ファイルは相違
@@ -144,7 +146,8 @@ public static class FolderCompare
             return sha.ComputeHash(stream);
     }
 
-    private static bool DirectoryEquals(string a, string b, FolderCompareOptions options)
+    private static bool DirectoryEquals(
+        string a, string b, FolderCompareOptions options, CancellationToken token)
     {
         var exts = options.ExtensionSet();
         var filesA = RelativeFiles(a, exts);
@@ -152,6 +155,7 @@ public static class FolderCompare
         if (!filesA.SequenceEqual(filesB)) return false;
         foreach (var rel in filesA)
         {
+            token.ThrowIfCancellationRequested();
             var pa = Path.Combine(a, rel);
             var pb = Path.Combine(b, rel);
             var ia = new FileInfo(pa);

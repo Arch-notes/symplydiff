@@ -123,6 +123,66 @@ public partial class MainWindow : Window
         AddChild("バイナリ比較", view, w, h);
     }
 
+    // ---- 比較履歴（DF のファイルメニュー「今まで比較した履歴」相当、最大16件） ----
+    private void History_Click(object sender, RoutedEventArgs e)
+    {
+        var history = AppSettings.Load().History ?? new System.Collections.Generic.List<CompareHistoryEntry>();
+        var menu = new ContextMenu();
+        if (history.Count == 0)
+        {
+            menu.Items.Add(new MenuItem { Header = "（履歴なし）", IsEnabled = false });
+        }
+        else
+        {
+            foreach (var h in history)
+            {
+                var item = new MenuItem
+                {
+                    Header = $"{KindLabel(h.Kind)}: {ShortName(h.Left)} ⇔ {ShortName(h.Right)}",
+                    ToolTip = $"{h.Left}\n{h.Right}",
+                    Tag = h,
+                };
+                item.Click += HistoryItem_Click;
+                menu.Items.Add(item);
+            }
+            menu.Items.Add(new Separator());
+            var clear = new MenuItem { Header = "履歴をクリア" };
+            clear.Click += (_, _) =>
+            {
+                var s = AppSettings.Load();
+                s.History = new System.Collections.Generic.List<CompareHistoryEntry>();
+                s.Save();
+            };
+            menu.Items.Add(clear);
+        }
+        menu.PlacementTarget = (UIElement)sender;
+        menu.IsOpen = true;
+    }
+
+    private static string KindLabel(string kind) => kind switch
+    {
+        "Folder" => "フォルダ",
+        "Binary" => "バイナリ",
+        _ => "ファイル",
+    };
+
+    private static string ShortName(string path)
+    {
+        var name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        return string.IsNullOrEmpty(name) ? path : name;
+    }
+
+    private void HistoryItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: CompareHistoryEntry h }) return;
+        switch (h.Kind)
+        {
+            case "Folder": AddFolderChild(h.Left, h.Right); break;
+            case "Binary": AddBinaryChild(h.Left, h.Right); break;
+            default: EnsureFileView().OpenFilePair(h.Left, h.Right); break;
+        }
+    }
+
     private void ShellBinaryCompare_Click(object sender, RoutedEventArgs e) =>
         AddBinaryChild(null, null);
 

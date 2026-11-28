@@ -30,7 +30,9 @@
                 <Button Grid.Column="2" Content="参照..." AutomationProperties.AutomationId="FolderPickRightButton" Click="PickRight_Click" />
             </Grid>
             <StackPanel Orientation="Horizontal">
-                <Button Content="比較" Width="72" Margin="0,0,8,0" AutomationProperties.AutomationId="FolderCompareButton" Click="Compare_Click" />
+                <Button x:Name="FolderCompareGoButton" Content="比較" Width="72" Margin="0,0,8,0" AutomationProperties.AutomationId="FolderCompareButton" Click="Compare_Click" />
+                <Button Content="左フォルダを開く" Margin="0,0,4,0" AutomationProperties.AutomationId="FolderOpenLeftExplorerButton" Click="OpenLeftExplorer_Click" />
+                <Button Content="右フォルダを開く" Margin="0,0,16,0" AutomationProperties.AutomationId="FolderOpenRightExplorerButton" Click="OpenRightExplorer_Click" />
                 <TextBlock Text="フォルダ行のダブルクリックで別ウィンドウで中へ（閉じると戻ります）、ファイル行でファイル比較を開きます"
                            VerticalAlignment="Center" Foreground="Gray" />
             </StackPanel>

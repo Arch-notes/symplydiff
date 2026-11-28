@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -58,11 +60,28 @@ public partial class BinaryCompareView : UserControl
         if (dlg.ShowDialog() == true) box.Text = dlg.FileName;
     }
 
-    private void Compare_Click(object sender, RoutedEventArgs e) => CompareBinary();
+    private CancellationTokenSource? _compareCts;
+
+    private void Compare_Click(object sender, RoutedEventArgs e)
+    {
+        if (_compareCts is not null)
+        {
+            // 比較中は「中止」ボタンとして働く（DF の Cancel 相当）
+            _compareCts.Cancel();
+            return;
+        }
+        CompareBinary();
+    }
 
     private void View_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F5)
+        if (e.Key == Key.Escape && _compareCts is not null)
+        {
+            // 長い比較の中止（DF の ESC 相当）
+            _compareCts.Cancel();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F5)
         {
             // 最新化: ファイルを読み直して再比較（比較ボタンと同じ）
             CompareBinary();
@@ -70,8 +89,9 @@ public partial class BinaryCompareView : UserControl
         }
     }
 
-    private void CompareBinary()
+    private async void CompareBinary()
     {
+        if (_compareCts is not null) return; // 比較中は新しい比較を始めない
         var left = LeftPathBox.Text.Trim();
         var right = RightPathBox.Text.Trim();
         if (!File.Exists(left) || !File.Exists(right))
@@ -79,26 +99,49 @@ public partial class BinaryCompareView : UserControl
             StatusText.Text = "左右両方のファイルを指定してください";
             return;
         }
+        _compareCts = new CancellationTokenSource();
+        var token = _compareCts.Token;
+        BinaryCompareGoButton.Content = "中止";
+        StatusText.Text = "比較中...（ESC または「中止」で中止できます）";
         try
         {
-            _leftBytes = File.ReadAllBytes(left);
-            _rightBytes = File.ReadAllBytes(right);
-            _rows = BinaryCompare.Compare(_leftBytes, _rightBytes);
+            var result = await Task.Run(() =>
+            {
+                var lb = File.ReadAllBytes(left);
+                var rb = File.ReadAllBytes(right);
+                var rows = BinaryCompare.Compare(lb, rb, token);
+                var summary = BinaryCompare.Summarize(lb, rb, rows);
+                return (lb, rb, rows, summary);
+            });
+            _leftBytes = result.lb;
+            _rightBytes = result.rb;
+            _rows = result.rows;
             _diffRows = _rows.Select((r, i) => (r, i))
                 .Where(t => t.r.Differs).Select(t => t.i).ToList();
             RowsList.ItemsSource = _rows;
 
-            var summary = BinaryCompare.Summarize(_leftBytes, _rightBytes, _rows);
+            var summary = result.summary;
             var sizeInfo = $"左 {_leftBytes.Length:N0} バイト / 右 {_rightBytes.Length:N0} バイト";
             StatusText.Text = summary.DifferentBytes == 0
                 ? $"同一の内容です（{sizeInfo}）"
                 : $"相違 {summary.DifferentBytes:N0} バイト（{summary.DifferentRows:N0} 行）" +
                   $"、最初の相違は 0x{summary.FirstDifference:X}（{sizeInfo}）";
             if (_diffRows.Count > 0) JumpToDiff(0);
+            AppSettings.RecordHistory("Binary", left, right);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "比較を中止しました";
         }
         catch (Exception ex)
         {
             StatusText.Text = $"読み込みに失敗しました: {ex.Message}";
+        }
+        finally
+        {
+            _compareCts?.Dispose();
+            _compareCts = null;
+            BinaryCompareGoButton.Content = "比較";
         }
     }
 

@@ -11,6 +11,9 @@
             <Button Content="バイナリ比較" Margin="0,0,8,0"
                     AutomationProperties.AutomationId="ShellBinaryCompareButton"
                     Click="ShellBinaryCompare_Click" />
+            <Button Content="履歴" Margin="0,0,8,0"
+                    AutomationProperties.AutomationId="HistoryButton"
+                    Click="History_Click" />
             <TextBlock Text="ウィンドウはこの中でのみ開きます（DF の MDI 方式）。ファイル／フォルダのドロップでも開けます"
                        VerticalAlignment="Center" Foreground="Gray" />
         </StackPanel>

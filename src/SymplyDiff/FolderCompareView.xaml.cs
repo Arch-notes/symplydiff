@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -179,11 +181,28 @@ public partial class FolderCompareView : UserControl
             : null;
     }
 
-    private void Compare_Click(object sender, RoutedEventArgs e) => CompareFolders();
+    private CancellationTokenSource? _compareCts;
+
+    private void Compare_Click(object sender, RoutedEventArgs e)
+    {
+        if (_compareCts is not null)
+        {
+            // 比較中は「中止」ボタンとして働く（DF の Cancel 相当）
+            _compareCts.Cancel();
+            return;
+        }
+        CompareFolders();
+    }
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F5)
+        if (e.Key == Key.Escape && _compareCts is not null)
+        {
+            // 長い比較の中止（DF の ESC 相当）
+            _compareCts.Cancel();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F5)
         {
             // 最新化: フォルダを再走査して再比較（比較ボタンと同じ）
             CompareFolders();
@@ -191,8 +210,9 @@ public partial class FolderCompareView : UserControl
         }
     }
 
-    private void CompareFolders()
+    private async void CompareFolders()
     {
+        if (_compareCts is not null) return; // 比較中は新しい比較を始めない
         var left = LeftDirBox.Text.Trim();
         var right = RightDirBox.Text.Trim();
         if (!Directory.Exists(left) || !Directory.Exists(right))
@@ -200,17 +220,22 @@ public partial class FolderCompareView : UserControl
             StatusText.Text = "左右両方のフォルダを指定してください";
             return;
         }
+        var s = AppSettings.Load();
+        var folderOptions = new FolderCompareOptions
+        {
+            ContentCompare = s.FolderContentCompare,
+            Recursive = s.FolderRecursive,
+            CompareModified = s.FolderCompareModified,
+            Extensions = s.FolderExtensions,
+        };
+        _compareCts = new CancellationTokenSource();
+        var token = _compareCts.Token;
+        FolderCompareGoButton.Content = "中止";
+        StatusText.Text = "比較中...（ESC または「中止」で中止できます）";
         try
         {
-            var s = AppSettings.Load();
-            var folderOptions = new FolderCompareOptions
-            {
-                ContentCompare = s.FolderContentCompare,
-                Recursive = s.FolderRecursive,
-                CompareModified = s.FolderCompareModified,
-                Extensions = s.FolderExtensions,
-            };
-            var entries = FolderCompare.Compare(left, right, folderOptions);
+            var entries = await Task.Run(
+                () => FolderCompare.Compare(left, right, folderOptions, token));
             var rows = entries.Select(ToRow).ToList();
             _rows = rows;
             ApplySort();
@@ -218,10 +243,41 @@ public partial class FolderCompareView : UserControl
             StatusText.Text = diff == 0
                 ? "相違なし（フォルダの内容は同一です）"
                 : $"相違フォルダ ({diff})";
+            AppSettings.RecordHistory("Folder", left, right);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "比較を中止しました";
         }
         catch (Exception ex)
         {
             StatusText.Text = $"比較に失敗しました: {ex.Message}";
+        }
+        finally
+        {
+            _compareCts?.Dispose();
+            _compareCts = null;
+            FolderCompareGoButton.Content = "比較";
+        }
+    }
+
+    // ---- 左右フォルダをエクスプローラで開く（DF の編集メニュー「フォルダ編集」相当） ----
+    private void OpenLeftExplorer_Click(object sender, RoutedEventArgs e) =>
+        OpenInExplorer(LeftDirBox.Text.Trim());
+
+    private void OpenRightExplorer_Click(object sender, RoutedEventArgs e) =>
+        OpenInExplorer(RightDirBox.Text.Trim());
+
+    private static void OpenInExplorer(string dir)
+    {
+        if (Directory.Exists(dir))
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{dir}\"",
+                UseShellExecute = true,
+            });
         }
     }
 

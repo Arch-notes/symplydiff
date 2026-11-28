@@ -36,13 +36,14 @@ public static class LineDiff
 {
     public static List<LineOp> Compute(
         IReadOnlyList<string> oldLines, IReadOnlyList<string> newLines,
-        DiffOptions? options = null)
+        DiffOptions? options = null, CancellationToken token = default)
     {
         options ??= DiffOptions.Default;
+        token.ThrowIfCancellationRequested();
         var aKeys = oldLines.Select(l => Normalize(l, options)).ToArray();
         var bKeys = newLines.Select(l => Normalize(l, options)).ToArray();
 
-        return Myers.Compute(aKeys, bKeys, StringComparer.Ordinal)
+        return Myers.Compute(aKeys, bKeys, StringComparer.Ordinal, token)
             .Select(op => new LineOp(
                 op.Kind,
                 op.OldIndex,

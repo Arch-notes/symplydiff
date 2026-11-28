@@ -54,13 +54,14 @@
                 <Button Grid.Column="3" Content="開く..." AutomationProperties.AutomationId="OpenRightFileButton" Click="OpenRight_Click" />
             </Grid>
             <StackPanel Orientation="Horizontal">
-                <Button Content="比較" Width="72" Margin="0,0,8,0" AutomationProperties.AutomationId="FileCompareButton" Click="Compare_Click" />
+                <Button x:Name="CompareButton" Content="比較" Width="72" Margin="0,0,8,0" AutomationProperties.AutomationId="FileCompareButton" Click="Compare_Click" />
                 <CheckBox x:Name="IgnoreWhitespaceCheck" AutomationProperties.AutomationId="IgnoreWhitespaceCheck" Content="空白を無視"
                           VerticalAlignment="Center" Margin="0,0,8,0" />
                 <CheckBox x:Name="IgnoreCaseCheck" AutomationProperties.AutomationId="IgnoreCaseCheck" Content="大小文字を無視"
                           VerticalAlignment="Center" Margin="0,0,16,0" />
                 <Button Content="前の差分 (Shift+F6)" Margin="0,0,4,0" AutomationProperties.AutomationId="PrevDiffButton" Click="PrevDiff_Click" />
-                <Button Content="次の差分 (F6)" Margin="0,0,16,0" AutomationProperties.AutomationId="NextDiffButton" Click="NextDiff_Click" />
+                <Button Content="次の差分 (F6)" Margin="0,0,4,0" AutomationProperties.AutomationId="NextDiffButton" Click="NextDiff_Click" />
+                <Button Content="行ジャンプ" Margin="0,0,16,0" AutomationProperties.AutomationId="LineJumpButton" Click="LineJump_Click" />
                 <Button Content="結果を保存" Margin="0,0,4,0" AutomationProperties.AutomationId="SaveReportButton" Click="SaveReport_Click" />
                 <CheckBox x:Name="DiffOnlyCheck" AutomationProperties.AutomationId="DiffOnlyCheck" Content="差分のみ"
                           VerticalAlignment="Center" Margin="0,0,16,0" />
@@ -127,6 +128,9 @@
                     <MenuItem Header="VS Code で開く（左）" Click="OpenLeftVsCode_Click" />
                     <MenuItem Header="VS Code で開く（右）" Click="OpenRightVsCode_Click" />
                     <MenuItem Header="VS Code で差分表示" Click="OpenVsCodeDiff_Click" />
+                    <Separator />
+                    <MenuItem Header="左のフォルダをエクスプローラで開く" Click="OpenLeftFolder_Click" />
+                    <MenuItem Header="右のフォルダをエクスプローラで開く" Click="OpenRightFolder_Click" />
                 </ContextMenu>
             </ListBox.ContextMenu>
             <ListBox.ItemContainerStyle>

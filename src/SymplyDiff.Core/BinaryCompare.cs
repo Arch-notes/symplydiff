@@ -21,12 +21,14 @@ public static class BinaryCompare
 {
     public const int BytesPerRow = 16;
 
-    public static List<BinaryRow> Compare(byte[] left, byte[] right)
+    public static List<BinaryRow> Compare(
+        byte[] left, byte[] right, CancellationToken token = default)
     {
         int rowCount = (Math.Max(left.Length, right.Length) + BytesPerRow - 1) / BytesPerRow;
         var rows = new List<BinaryRow>(rowCount);
         for (int r = 0; r < rowCount; r++)
         {
+            if ((r & 8191) == 0) token.ThrowIfCancellationRequested();
             int offset = r * BytesPerRow;
             var l = Slice(left, offset);
             var rr = Slice(right, offset);

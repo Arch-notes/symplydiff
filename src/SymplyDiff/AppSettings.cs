@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
@@ -62,6 +63,9 @@ public sealed class AppSettings
     /// <summary>外部エディタの起動テンプレート。%P=ファイルパス、%L=行番号。</summary>
     [DataMember]
     public string ExternalEditor { get; set; } = "notepad.exe %P";
+    /// <summary>比較履歴（新しい順、最大16件。DF の「今まで比較した履歴」相当）。</summary>
+    [DataMember]
+    public List<CompareHistoryEntry> History { get; set; } = new();
     // デザイン設定（色は #RRGGBB 形式の文字列で保持）
     [DataMember]
     public string DesignFontFamily { get; set; } = "Consolas, 'MS Gothic', monospace";
@@ -81,6 +85,27 @@ public sealed class AppSettings
     public string ColorMoved { get; set; } = "#D1C4E9";
     [DataMember]
     public string ColorAbsent { get; set; } = "#E0E0E0";
+
+    [OnDeserialized]
+    private void OnDeserialized(StreamingContext context)
+    {
+        // 旧い設定ファイルには History が無い（逆シリアライズ時は初期化子が
+        // 動かないため、ここで補う）
+        History ??= new List<CompareHistoryEntry>();
+    }
+
+    /// <summary>比較履歴へ1件記録する（重複は先頭へ移動、上限16件）。</summary>
+    public static void RecordHistory(string kind, string left, string right)
+    {
+        if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right)) return;
+        var s = Load();
+        s.History ??= new List<CompareHistoryEntry>();
+        s.History.RemoveAll(h => h.Kind == kind && h.Left == left && h.Right == right);
+        s.History.Insert(0, new CompareHistoryEntry { Kind = kind, Left = left, Right = right });
+        if (s.History.Count > 16)
+            s.History.RemoveRange(16, s.History.Count - 16);
+        s.Save();
+    }
 
     private static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -132,4 +157,16 @@ public sealed class AppSettings
             // 保存できなくても本体の動作は止めない
         }
     }
+}
+
+/// <summary>比較履歴の1件。Kind は File / Folder / Binary。</summary>
+[DataContract]
+public sealed class CompareHistoryEntry
+{
+    [DataMember]
+    public string Kind { get; set; } = "File";
+    [DataMember]
+    public string Left { get; set; } = "";
+    [DataMember]
+    public string Right { get; set; } = "";
 }
