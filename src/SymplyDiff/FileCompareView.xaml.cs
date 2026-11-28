@@ -622,6 +622,12 @@ public partial class FileCompareView : UserControl
             MoveDiff(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -1 : +1);
             e.Handled = true;
         }
+        else if (e.Key == Key.F5)
+        {
+            // 最新化: ファイルを読み直して再比較（比較ボタンと同じ）
+            Compare();
+            e.Handled = true;
+        }
     }
 
     // ---- ドラッグ＆ドロップ ----

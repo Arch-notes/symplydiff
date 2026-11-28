@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using SymplyDiff.Core;
 using Microsoft.Win32;
@@ -58,6 +59,16 @@ public partial class BinaryCompareView : UserControl
     }
 
     private void Compare_Click(object sender, RoutedEventArgs e) => CompareBinary();
+
+    private void View_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F5)
+        {
+            // 最新化: ファイルを読み直して再比較（比較ボタンと同じ）
+            CompareBinary();
+            e.Handled = true;
+        }
+    }
 
     private void CompareBinary()
     {

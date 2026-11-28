@@ -181,6 +181,16 @@ public partial class FolderCompareView : UserControl
 
     private void Compare_Click(object sender, RoutedEventArgs e) => CompareFolders();
 
+    private void Window_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F5)
+        {
+            // 最新化: フォルダを再走査して再比較（比較ボタンと同じ）
+            CompareFolders();
+            e.Handled = true;
+        }
+    }
+
     private void CompareFolders()
     {
         var left = LeftDirBox.Text.Trim();

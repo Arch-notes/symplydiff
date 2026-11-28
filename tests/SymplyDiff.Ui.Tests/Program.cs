@@ -490,6 +490,31 @@ try
         Thread.Sleep(500);
     });
 
+    Section("F5 refresh", () =>
+    {
+        // ディスク側を変更してから F5 を押すと、読み直して結果が変わる
+        File.AppendAllText(fileB, "five\n");
+        var rows = ById(window, "RowsList")!
+            .FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem));
+        rows[0].Click();
+        Keyboard.Press(VirtualKeyShort.F5);
+        var st = WaitFor(() =>
+        {
+            var el = ById(window, "StatusText");
+            return el is not null && el.Name.Contains("追加 2") ? el : null;
+        }, 10);
+        Check(st is not null, "F5 re-reads the file from disk (added becomes 2)");
+        // 元に戻して再び F5（後続セクションは元の4行前提）
+        File.WriteAllText(fileB, "one\nTWO\nthree\nfour\n");
+        Keyboard.Press(VirtualKeyShort.F5);
+        var st2 = WaitFor(() =>
+        {
+            var el = ById(window, "StatusText");
+            return el is not null && el.Name.Contains("追加 1") ? el : null;
+        }, 10);
+        Check(st2 is not null, "F5 refresh restores the original result");
+    });
+
     Section("line compare dialog", () =>
     {
         var items = ById(window, "RowsList")!
