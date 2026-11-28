@@ -3,6 +3,7 @@ using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
 
 // UI 自動テスト（FlaUI / UI Automation）。
@@ -155,22 +156,45 @@ bool SetDialogFileName(Window dlg, string path)
     var edit = combo?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit))
         ?? dlg.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit)).LastOrDefault();
     if (edit is null && combo is null) return false;
-    // 1) コンボ自体へ ValuePattern.SetValue
+    // コンボへ値を入れても、フォーカスが移らないとダイアログ側へ確定せず
+    // 既定名に戻ってしまう。読み戻しで一致したら Enter キーで確定させる
+    // （Enter はそのまま開く／保存の実行になる）。
+    bool Commit()
+    {
+        try { Keyboard.Press(VirtualKeyShort.ENTER); } catch { /* ignore */ }
+        Thread.Sleep(700);
+        return true;
+    }
+    // 1) Edit へ実際にタイプする
+    if (edit is not null)
+    {
+        try { edit.Focus(); edit.AsTextBox().Enter(path); } catch { /* 次の手段へ */ }
+        if (ReadDialogFileName(dlg) == path) return Commit();
+    }
+    // 2) コンボ自体へ ValuePattern.SetValue
     var v = (combo ?? edit)?.Patterns.Value.PatternOrDefault;
     if (v is not null)
     {
-        try { v.SetValue(path); } catch { /* 次の手段へ */ }
-        if (ReadDialogFileName(dlg) == path) return true;
-    }
-    // 2) Edit へ実際にタイプする
-    if (edit is not null)
-    {
-        try { edit.Focus(); edit.AsTextBox().Enter(path); } catch { /* 判定へ */ }
-        if (ReadDialogFileName(dlg) == path) return true;
+        try { v.SetValue(path); } catch { /* 判定へ */ }
+        if (ReadDialogFileName(dlg) == path) return Commit();
     }
     Console.WriteLine($"  diag: filename set failed, current = '{ReadDialogFileName(dlg)}'");
     DumpDialogTree(dlg);
     return false;
+}
+
+// 前セクションから残ったコモンダイアログ（上書き確認含む）を片付ける
+void CloseAnyDialogs(Application app, UIA3Automation automation, Window main)
+{
+    for (int i = 0; i < 3; i++)
+    {
+        var d = AllWindows(app, automation, main).FirstOrDefault(w => w.ClassName == "#32770");
+        if (d is null) return;
+        var btn = ButtonByAnyName(d, "キャンセル", "Cancel") ?? ButtonByName(d, "No");
+        if (btn is null) return;
+        try { btn.AsButton().Invoke(); } catch { return; }
+        Thread.Sleep(500);
+    }
 }
 
 // MDI 子の ✕ ボタンを、その子の中身要素から祖先をたどって探して押す
@@ -488,6 +512,7 @@ try
 
     Section("save report", () =>
     {
+        CloseAnyDialogs(app, automation, window);
         if (File.Exists(reportPath)) File.Delete(reportPath);
         ById(window, "SaveReportButton")?.AsButton().Invoke();
         var dlg = WaitForDialog(app, automation, window);
@@ -496,11 +521,14 @@ try
         if (dlg is not null)
         {
             Check(SetDialogFileName(dlg, reportPath), "save dialog accepts a file name");
-            dlg = WaitForDialog(app, automation, window, 5) ?? dlg; // 参照を取り直す
-            var save = ButtonByAnyName(dlg, "保存", "Save");
-            Check(save is not null, "save dialog has a save button");
-            save?.AsButton().Invoke();
-            Thread.Sleep(1000);
+            var dlgNow = WaitForDialog(app, automation, window, 3);
+            if (dlgNow is not null)
+            {
+                var save = ButtonByAnyName(dlgNow, "保存", "Save");
+                Check(save is not null, "save dialog has a save button");
+                save?.AsButton().Invoke();
+                Thread.Sleep(500);
+            }
             Console.WriteLine($"  diag: after save click, status = {TextOf(window, "StatusText")}");
             DumpWindows(app, automation, window);
             var written = WaitFor(() => File.Exists(reportPath) ? reportPath : null, 10);
@@ -523,8 +551,12 @@ try
         if (dlg2 is not null)
         {
             SetDialogFileName(dlg2, reportPath);
-            ButtonByAnyName(dlg2, "保存", "Save")?.AsButton().Invoke();
-            Thread.Sleep(1000);
+            var dlg2Now = WaitForDialog(app, automation, window, 3);
+            if (dlg2Now is not null)
+            {
+                ButtonByAnyName(dlg2Now, "保存", "Save")?.AsButton().Invoke();
+                Thread.Sleep(500);
+            }
             Console.WriteLine($"  diag: after save2 click, status = {TextOf(window, "StatusText")}");
             DumpWindows(app, automation, window);
             var written2 = WaitFor(() => File.Exists(reportPath) ? reportPath : null, 10);
@@ -539,6 +571,7 @@ try
 
     Section("open file dialogs", () =>
     {
+        CloseAnyDialogs(app, automation, window);
         ById(window, "OpenLeftFileButton")?.AsButton().Invoke();
         var dlg = WaitForDialog(app, automation, window);
         Check(dlg is not null, "open dialog opens (left)");
@@ -546,10 +579,13 @@ try
         if (dlg is not null)
         {
             Check(SetDialogFileName(dlg, fileB), "open dialog accepts a file name");
-            dlg = WaitForDialog(app, automation, window, 5) ?? dlg; // 参照を取り直す
-            var open = ButtonByAnyName(dlg, "開く", "Open");
-            Check(open is not null, "open dialog has an open button");
-            open?.AsButton().Invoke();
+            var dlgNow = WaitForDialog(app, automation, window, 3);
+            if (dlgNow is not null)
+            {
+                var open = ButtonByAnyName(dlgNow, "開く", "Open");
+                Check(open is not null, "open dialog has an open button");
+                open?.AsButton().Invoke();
+            }
             Thread.Sleep(800);
             Check(GetText(window, "FileLeftPathBox") == fileB,
                 "left path updated from the open dialog");
