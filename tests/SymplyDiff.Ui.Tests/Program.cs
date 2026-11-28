@@ -107,11 +107,17 @@ void DumpWindows(Application app, UIA3Automation automation, Window main)
     Console.WriteLine($"  diag: windows = {string.Join(" | ", parts)}");
 }
 
+// 現行 Windows のファイルダイアログではファイル名コンボの ID は FileNameControlHost
+// （クラシックなダイアログでは 1148）
+AutomationElement? FindFileNameCombo(Window dlg) =>
+    dlg.FindFirstDescendant(cf => cf.ByAutomationId("FileNameControlHost"))
+    ?? dlg.FindFirstDescendant(cf => cf.ByAutomationId("1148"));
+
 string? ReadDialogFileName(Window dlg)
 {
     try
     {
-        var combo = dlg.FindFirstDescendant(cf => cf.ByAutomationId("1148"));
+        var combo = FindFileNameCombo(dlg);
         var v = combo?.Patterns.Value.PatternOrDefault?.Value;
         if (!string.IsNullOrEmpty(v)) return v;
         var edit = combo?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit));
@@ -143,9 +149,9 @@ Window? WaitForTitle(Application app, UIA3Automation automation, Window main, st
 
 bool SetDialogFileName(Window dlg, string path)
 {
-    // ファイル名欄はコンボボックス（id 1148）。既定名（SymplyDiff-report.txt 等）が
+    // ファイル名欄はコンボボックス。既定名（SymplyDiff-report.txt 等）が
     // 入っているため、成功判定は「末尾一致」ではなくフルパスの完全一致で見る。
-    var combo = dlg.FindFirstDescendant(cf => cf.ByAutomationId("1148"));
+    var combo = FindFileNameCombo(dlg);
     var edit = combo?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit))
         ?? dlg.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit)).LastOrDefault();
     if (edit is null && combo is null) return false;
