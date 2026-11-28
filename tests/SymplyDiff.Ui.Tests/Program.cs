@@ -71,12 +71,29 @@ void DoubleClick(AutomationElement el)
     catch { Mouse.DoubleClick(el.GetClickablePoint()); }
 }
 
-Window? WaitForDialog(Application app, UIA3Automation automation, int seconds = 15) =>
-    WaitFor(() => app.GetAllTopLevelWindows(automation)
+// モーダルダイアログは GetAllTopLevelWindows に載らないことがあるため、
+// メインウィンドウの ModalWindows と両方を見る。
+Window[] AllWindows(Application app, UIA3Automation automation, Window main)
+{
+    var list = new List<Window>();
+    try { list.AddRange(main.ModalWindows); } catch { /* ignore */ }
+    try { list.AddRange(app.GetAllTopLevelWindows(automation)); } catch { /* ignore */ }
+    return list.ToArray();
+}
+
+void DumpWindows(Application app, UIA3Automation automation, Window main)
+{
+    var desc = AllWindows(app, automation, main)
+        .Select(w => $"{w.Title} [{w.ClassName}]");
+    Console.WriteLine($"  diag: windows = {string.Join(" | ", desc)}");
+}
+
+Window? WaitForDialog(Application app, UIA3Automation automation, Window main, int seconds = 15) =>
+    WaitFor(() => AllWindows(app, automation, main)
         .FirstOrDefault(w => w.ClassName == "#32770"), seconds);
 
-Window? WaitForTitle(Application app, UIA3Automation automation, string title, int seconds = 15) =>
-    WaitFor(() => app.GetAllTopLevelWindows(automation)
+Window? WaitForTitle(Application app, UIA3Automation automation, Window main, string title, int seconds = 15) =>
+    WaitFor(() => AllWindows(app, automation, main)
         .FirstOrDefault(w => w.Title == title), seconds);
 
 bool SetDialogFileName(Window dlg, string path)
@@ -190,7 +207,7 @@ try
         Check(cancel is not null, "settings dialog has cancel button");
         cancel?.AsButton().Invoke();
         Thread.Sleep(500);
-        var closed = app.GetAllTopLevelWindows(automation).All(w => w.Title != "設定");
+        var closed = AllWindows(app, automation, window).All(w => w.Title != "設定");
         Check(closed, "settings dialog closes");
     }
 
@@ -303,19 +320,20 @@ try
     Section("folder pick dialogs", () =>
     {
         ById(window, "FolderPickLeftButton")?.AsButton().Invoke();
-        var dlg = WaitForDialog(app, automation);
+        var dlg = WaitForDialog(app, automation, window);
         Check(dlg is not null, "folder browser dialog opens (left)");
+        if (dlg is null) DumpWindows(app, automation, window);
         if (dlg is not null)
         {
             var cancel = ButtonByName(dlg, "キャンセル");
             Check(cancel is not null, "folder browser dialog has cancel");
             cancel?.AsButton().Invoke();
             Thread.Sleep(500);
-            Check(app.GetAllTopLevelWindows(automation).All(w => w.ClassName != "#32770"),
+            Check(AllWindows(app, automation, window).All(w => w.ClassName != "#32770"),
                 "folder browser dialog closes (left)");
         }
         ById(window, "FolderPickRightButton")?.AsButton().Invoke();
-        var dlg2 = WaitForDialog(app, automation);
+        var dlg2 = WaitForDialog(app, automation, window);
         Check(dlg2 is not null, "folder browser dialog opens (right)");
         if (dlg2 is not null)
         {
@@ -391,15 +409,16 @@ try
             .FindAllDescendants(cf => cf.ByControlType(ControlType.ListItem));
         Check(items.Length == 4, $"rows present for line compare (actual: {items.Length})");
         DoubleClick(items[1]);
-        var dlg = WaitForTitle(app, automation, "行比較");
+        var dlg = WaitForTitle(app, automation, window, "行比較");
         Check(dlg is not null, "line compare window opens on double-click");
+        if (dlg is null) DumpWindows(app, automation, window);
         if (dlg is not null)
         {
             var ok = ById(dlg, "LineCompareOkButton") ?? ButtonByName(dlg, "OK");
             Check(ok is not null, "line compare has an OK button");
             ok?.AsButton().Invoke();
             Thread.Sleep(500);
-            Check(app.GetAllTopLevelWindows(automation).All(w => w.Title != "行比較"),
+            Check(AllWindows(app, automation, window).All(w => w.Title != "行比較"),
                 "line compare window closes");
         }
     });
@@ -408,8 +427,9 @@ try
     {
         if (File.Exists(reportPath)) File.Delete(reportPath);
         ById(window, "SaveReportButton")?.AsButton().Invoke();
-        var dlg = WaitForDialog(app, automation);
+        var dlg = WaitForDialog(app, automation, window);
         Check(dlg is not null, "save dialog opens");
+        if (dlg is null) DumpWindows(app, automation, window);
         if (dlg is not null)
         {
             Check(SetDialogFileName(dlg, reportPath), "save dialog accepts a file name");
@@ -430,7 +450,7 @@ try
         SetChecked(window, "DiffOnlyCheck", true);
         if (File.Exists(reportPath)) File.Delete(reportPath);
         ById(window, "SaveReportButton")?.AsButton().Invoke();
-        var dlg2 = WaitForDialog(app, automation);
+        var dlg2 = WaitForDialog(app, automation, window);
         Check(dlg2 is not null, "save dialog opens (diff-only)");
         if (dlg2 is not null)
         {
@@ -448,8 +468,9 @@ try
     Section("open file dialogs", () =>
     {
         ById(window, "OpenLeftFileButton")?.AsButton().Invoke();
-        var dlg = WaitForDialog(app, automation);
+        var dlg = WaitForDialog(app, automation, window);
         Check(dlg is not null, "open dialog opens (left)");
+        if (dlg is null) DumpWindows(app, automation, window);
         if (dlg is not null)
         {
             Check(SetDialogFileName(dlg, fileB), "open dialog accepts a file name");
@@ -466,7 +487,7 @@ try
                 "comparison restored after the open dialog");
         }
         ById(window, "OpenRightFileButton")?.AsButton().Invoke();
-        var dlg2 = WaitForDialog(app, automation);
+        var dlg2 = WaitForDialog(app, automation, window);
         Check(dlg2 is not null, "open dialog opens (right)");
         if (dlg2 is not null)
         {
@@ -478,8 +499,9 @@ try
     Section("settings presets and OK", () =>
     {
         ById(window, "SettingsButton")?.AsButton().Invoke();
-        var dlg = WaitForTitle(app, automation, "設定");
+        var dlg = WaitForTitle(app, automation, window, "設定");
         Check(dlg is not null, "settings dialog reopens");
+        if (dlg is null) DumpWindows(app, automation, window);
         if (dlg is not null)
         {
             var tab = dlg.FindAllDescendants(cf => cf.ByControlType(ControlType.TabItem))
@@ -503,7 +525,7 @@ try
             Check(ok is not null, "settings OK button found");
             ok?.AsButton().Invoke();
             Thread.Sleep(600);
-            Check(app.GetAllTopLevelWindows(automation).All(w => w.Title != "設定"),
+            Check(AllWindows(app, automation, window).All(w => w.Title != "設定"),
                 "settings dialog closes on OK");
             Check(!app.HasExited, "app survives settings OK");
         }
@@ -535,7 +557,7 @@ try
         Check(TextOf(window, "BinaryStatusText").Contains("左右両方のファイルを指定してください"),
             "binary compare warns when paths are empty");
         ById(window, "BinaryOpenLeftButton")?.AsButton().Invoke();
-        var dlg = WaitForDialog(app, automation);
+        var dlg = WaitForDialog(app, automation, window);
         Check(dlg is not null, "binary open dialog opens (left)");
         if (dlg is not null)
         {
@@ -543,7 +565,7 @@ try
             Thread.Sleep(500);
         }
         ById(window, "BinaryOpenRightButton")?.AsButton().Invoke();
-        var dlg2 = WaitForDialog(app, automation);
+        var dlg2 = WaitForDialog(app, automation, window);
         Check(dlg2 is not null, "binary open dialog opens (right)");
         if (dlg2 is not null)
         {
