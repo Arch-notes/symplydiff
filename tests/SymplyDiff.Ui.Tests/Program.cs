@@ -53,10 +53,17 @@ AutomationElement? ButtonByAnyName(AutomationElement root, params string[] names
 
 string TextOf(AutomationElement root, string id) => ById(root, id)?.Name ?? "";
 
-void SetText(AutomationElement root, string id, string text)
+bool SetText(AutomationElement root, string id, string text)
 {
     var el = ById(root, id) ?? throw new InvalidOperationException($"element {id} not found");
-    el.AsTextBox().Enter(text);
+    for (int i = 0; i < 2; i++)
+    {
+        el.AsTextBox().Enter(text);
+        Thread.Sleep(300);
+        try { if (el.AsTextBox().Text == text) return true; } catch { /* リトライへ */ }
+    }
+    Console.WriteLine($"  diag: SetText {id} did not stick (now '{GetText(root, id)}')");
+    return false;
 }
 
 string GetText(AutomationElement root, string id) =>
@@ -105,11 +112,24 @@ string? ReadDialogFileName(Window dlg)
     try
     {
         var combo = dlg.FindFirstDescendant(cf => cf.ByAutomationId("1148"));
+        var v = combo?.Patterns.Value.PatternOrDefault?.Value;
+        if (!string.IsNullOrEmpty(v)) return v;
         var edit = combo?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit));
-        if (edit is not null) return edit.AsTextBox().Text;
-        return combo?.Patterns.Value.PatternOrDefault?.Value;
+        return edit?.AsTextBox().Text;
     }
     catch { return null; }
+}
+
+void DumpDialogTree(Window dlg)
+{
+    try
+    {
+        var all = dlg.FindAllDescendants();
+        Console.WriteLine($"  diag: dialog tree ({all.Length} elements)");
+        foreach (var e in all.Take(60))
+            Console.WriteLine($"  diag:   {e.ControlType} id='{e.AutomationId}' name='{e.Name}' class='{e.ClassName}'");
+    }
+    catch (Exception ex) { Console.WriteLine($"  diag: tree dump failed: {ex.Message}"); }
 }
 
 Window? WaitForDialog(Application app, UIA3Automation automation, Window main, int seconds = 15) =>
@@ -128,20 +148,21 @@ bool SetDialogFileName(Window dlg, string path)
     var edit = combo?.FindFirstDescendant(cf => cf.ByControlType(ControlType.Edit))
         ?? dlg.FindAllDescendants(cf => cf.ByControlType(ControlType.Edit)).LastOrDefault();
     if (edit is null && combo is null) return false;
-    // 1) Edit へ実際にタイプする
-    if (edit is not null)
-    {
-        try { edit.Focus(); edit.AsTextBox().Enter(path); } catch { /* 次の手段へ */ }
-        if (ReadDialogFileName(dlg) == path) return true;
-    }
-    // 2) コンボ自体へ ValuePattern.SetValue
+    // 1) コンボ自体へ ValuePattern.SetValue
     var v = (combo ?? edit)?.Patterns.Value.PatternOrDefault;
     if (v is not null)
     {
-        try { v.SetValue(path); } catch { /* 判定へ */ }
+        try { v.SetValue(path); } catch { /* 次の手段へ */ }
+        if (ReadDialogFileName(dlg) == path) return true;
+    }
+    // 2) Edit へ実際にタイプする
+    if (edit is not null)
+    {
+        try { edit.Focus(); edit.AsTextBox().Enter(path); } catch { /* 判定へ */ }
         if (ReadDialogFileName(dlg) == path) return true;
     }
     Console.WriteLine($"  diag: filename set failed, current = '{ReadDialogFileName(dlg)}'");
+    DumpDialogTree(dlg);
     return false;
 }
 
@@ -392,6 +413,7 @@ try
 
     Section("file view options", () =>
     {
+        Thread.Sleep(800); // MDI 子を閉じた直後のレイアウト安定待ち
         // フォルダ比較のダブルクリックで変わったペアを元の a/b に戻す
         SetText(window, "FileLeftPathBox", fileA);
         SetText(window, "FileRightPathBox", fileB);
