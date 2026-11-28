@@ -452,6 +452,9 @@ try
             var save = ButtonByAnyName(dlg, "保存", "Save");
             Check(save is not null, "save dialog has a save button");
             save?.AsButton().Invoke();
+            Thread.Sleep(1000);
+            Console.WriteLine($"  diag: after save click, status = {TextOf(window, "StatusText")}");
+            DumpWindows(app, automation, window);
             var written = WaitFor(() => File.Exists(reportPath) ? reportPath : null, 10);
             Check(written is not null, "report file is written");
             if (written is null) DumpWindows(app, automation, window);
@@ -473,6 +476,9 @@ try
         {
             SetDialogFileName(dlg2, reportPath);
             ButtonByAnyName(dlg2, "保存", "Save")?.AsButton().Invoke();
+            Thread.Sleep(1000);
+            Console.WriteLine($"  diag: after save2 click, status = {TextOf(window, "StatusText")}");
+            DumpWindows(app, automation, window);
             var written2 = WaitFor(() => File.Exists(reportPath) ? reportPath : null, 10);
             Check(written2 is not null, "diff-only report is written");
             if (written2 is null) DumpWindows(app, automation, window);
