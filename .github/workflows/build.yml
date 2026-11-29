@@ -64,6 +64,32 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+  screenshots:
+    # Store 提出用スクリーンショットをランナー上で撮影する（tools/ScreenshotTool）。
+    # ユーザーの PC では撮らない（パス等から個人が特定され得るため）。
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build app (Release, net48)
+        run: >
+          dotnet build src/SymplyDiff/SymplyDiff.csproj -c Release
+          -p:DebugType=None -p:DebugSymbols=false
+          -o publish-folder
+      - name: Capture Store screenshots (FlaUI)
+        run: >
+          dotnet run --project tools/ScreenshotTool -c Release
+          -- publish-folder/SymplyDiff.exe screenshots
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: symplydiff-screenshots
+          path: screenshots/*.png
+          retention-days: 30
+          if-no-files-found: error
+
   core-tests:
     runs-on: windows-latest
     steps:
