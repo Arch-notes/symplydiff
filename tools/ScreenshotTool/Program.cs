@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
 using FlaUI.Core;
@@ -6,6 +7,7 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Capturing;
 using FlaUI.Core.Conditions;
 using FlaUI.Core.Definitions;
+using FlaUI.Core.Input;
 using FlaUI.UIA3;
 
 // Store 提出用スクリーンショット撮影ツール（FlaUI / UI Automation）。
@@ -87,6 +89,42 @@ bool CloseMdiChildOf(AutomationElement inner)
         node = node.Parent;
     }
     return false;
+}
+
+// MDI 子の枠（✕ ボタンを含む最も内側の祖先 = タイトルバー込みの矩形）
+AutomationElement? FindFrame(AutomationElement inner)
+{
+    var node = inner;
+    for (int i = 0; i < 10 && node is not null; i++)
+    {
+        if (node.FindFirstDescendant(cf => cf.ByAutomationId("MdiCloseButton")) is not null)
+            return node;
+        node = node.Parent;
+    }
+    return null;
+}
+
+// フォルダ／バイナリの子はアプリ仕様で最大サイズが決まっており（フォルダ 1040x620、
+// バイナリ 1180x620）ワークスペース全面には広がらない。せめてカスケード位置から
+// ワークスペース左上へタイトルバードラッグで寄せ、見た目を整えてから撮影する。
+void MoveChildToTopLeft(AutomationElement inner, int targetX, int targetY)
+{
+    var frame = FindFrame(inner);
+    if (frame is null) { Console.WriteLine("  diag: MDI frame not found for alignment"); return; }
+    var rect = frame.BoundingRectangle;
+    int dx = targetX - rect.Left;
+    int dy = targetY - rect.Top;
+    if (dx == 0 && dy == 0) return;
+    var start = new Point(rect.Left + 150, rect.Top + 14);
+    var end = new Point(start.X + dx, start.Y + dy);
+    Mouse.MoveTo(start);
+    Mouse.Down(MouseButton.Left);
+    Mouse.MoveTo(new Point((start.X + end.X) / 2, (start.Y + end.Y) / 2));
+    Mouse.MoveTo(end);
+    Mouse.Up(MouseButton.Left);
+    Thread.Sleep(500);
+    var now = frame.BoundingRectangle;
+    Console.WriteLine($"  child aligned to ({now.Left},{now.Top})");
 }
 
 if (args.Length < 2)
@@ -333,6 +371,12 @@ AutomationElement? WaitStatus(Window window, string id, string contains, int sec
     var (app, window) = LaunchPair(configV1, configV2);
     try
     {
+        // ワークスペース左上 = ファイル比較の枠の左上（ファイル子は全面表示が仕様）
+        var fileFrame = FindFrame(ById(window, "StatusText")!);
+        var (wsX, wsY) = fileFrame is not null
+            ? (fileFrame.BoundingRectangle.Left, fileFrame.BoundingRectangle.Top)
+            : (0, 0);
+
         Section("file compare", () =>
         {
             var st = WaitStatus(window, "StatusText", "変更");
@@ -352,6 +396,7 @@ AutomationElement? WaitStatus(Window window, string id, string contains, int sec
             var st = WaitStatus(window, "FolderStatusText", "相違");
             if (st is null) throw new InvalidOperationException("folder comparison did not finish");
             Console.WriteLine($"  status: {st.Name}");
+            MoveChildToTopLeft(root, wsX, wsY);
             Shot(window, "02-folder-compare.png");
             if (!CloseMdiChildOf(root)) Console.WriteLine("  diag: folder child close failed");
             Thread.Sleep(600);
@@ -368,8 +413,9 @@ AutomationElement? WaitStatus(Window window, string id, string contains, int sec
             var st = WaitStatus(window, "BinaryStatusText", "相違");
             if (st is null) throw new InvalidOperationException("binary comparison did not finish");
             Console.WriteLine($"  status: {st.Name}");
-            Shot(window, "03-binary-compare.png");
             var list = ById(window, "BinaryRowsList");
+            if (list is not null) MoveChildToTopLeft(list, wsX, wsY);
+            Shot(window, "03-binary-compare.png");
             if (list is not null && !CloseMdiChildOf(list))
                 Console.WriteLine("  diag: binary child close failed");
             Thread.Sleep(600);
