@@ -1,11 +1,16 @@
 name: release
 
 # タグ（v*）を push すると、.NET Framework 4.8 版を ZIP にして GitHub Release を作る。
-# 配布方針: GitHub Releases でのフォルダ版 ZIP 配布（2026-11-23 決定を継続）。
+# 配布方針: 本線は Microsoft Store（2026-11-30 公開）。GitHub Releases の
+# フォルダ版 ZIP は併行配布として継続する。
 # 中身は SymplyDiff.exe + SymplyDiff.Core.dll + LICENSE のみ。
 # ランタイムは Windows 標準搭載の .NET Framework 4.8 を使うため同梱しない。
-# SAC（スマート アプリ コントロール）環境での起動は net48 版では未検証。
-# 実機で再検証するまでは「SAC 動作確認済み」とは書かない。
+# SAC（スマート アプリ コントロール）: 2026-11-26 の実機確認で、SAC がオンの
+# 環境では ZIP 版の起動がブロックされることを確認済み。リリースノートには
+# その旨と Store 版への誘導を明記する。
+# 注意: リリースはこのワークフローが作る。手動で gh release create すると
+# タグ push の実行と競合して "a release with the same tag name already exists"
+# で落ちる（2026-11-30 に実例）。
 
 on:
   push:
@@ -46,7 +51,11 @@ jobs:
           $notes = @'
           DF.exe 風の Windows 向けテキスト差分ツールです。
 
-          ## 使い方
+          ## 入手方法
+          **Microsoft Store 版（推奨）**: https://apps.microsoft.com/detail/9pjmmngpg2z1 （無料）
+          Store 版はインストールと更新を Store が行い、SAC の制約を受けません。
+
+          **ZIP 版（このリリース）**:
           1. 下の Assets から `SymplyDiff-*-win-x64.zip` をダウンロード
           2. 任意のフォルダに展開
           3. `SymplyDiff.exe` を実行（インストール不要）
@@ -54,9 +63,9 @@ jobs:
           動作環境: Windows 10 / 11（64 ビット）
           ランタイムは Windows 標準搭載の .NET Framework 4.8 を使うため、追加のインストールは不要です。
 
-          ## 注意
+          ## 注意（ZIP 版）
           - 初回起動時に SmartScreen の確認が出る場合は「詳細情報」→「実行」を選んでください
-          - スマート アプリ コントロール（SAC）がオンの環境での起動は、本バージョンでは未検証です
+          - スマート アプリ コントロール（SAC）がオンの環境では、ZIP 版は起動がブロックされます（実機確認済み）。その場合は Store 版をご利用ください
 
           ## ライセンス
           本体は MIT ライセンスです（ZIP 内の `LICENSE` を参照）。
