@@ -21,20 +21,29 @@ by ITアーキテクトの思考ノート（note: https://note.com/arch_notes）
 デザイン設定（色・フォント・タブ幅）などが動作する。
 仕様の叩き台は [docs/DESIGN.md](docs/DESIGN.md) を参照。
 
+2026-11-30 に Microsoft Store で公開済み（無料）：
+[SymplyDiff テキスト差分ツール](https://apps.microsoft.com/detail/9pjmmngpg2z1)
+
 ## 方針
 
 - Windows 専用 / C# + WPF（.NET Framework 4.8）
 - 差分エンジンは UI から分離したライブラリとして実装する
 - 配布コードの NuGet 依存はなし（CP932 / EUC-JP も Framework 標準機能で対応）
-- 配布は **GitHub Releases のフォルダ版 ZIP**（2026-11-23 決定。
-  ただし 2026-11-26 の実機確認で、SAC がオンの環境では起動が
-  ブロックされることを確認した。
-  Microsoft Store（MSIX）は将来の選択肢として保留）
+- 配布は **Microsoft Store（MSIX、無料）** が本線（2026-11-30 公開）。
+  GitHub Releases のフォルダ版 ZIP も併行して置くが、ZIP 版は
+  2026-11-26 の実機確認で、SAC がオンの環境では起動が
+  ブロックされることを確認している（下記の既知の制約を参照）
 - 文字コードは UTF-8 / UTF-16 / Shift_JIS（CP932）/ EUC-JP に対応し、
   保存時は元の文字コードと改行コードを保持する
 
 ## ダウンロードと使い方
 
+**Microsoft Store 版（推奨）**：
+[Microsoft Store](https://apps.microsoft.com/detail/9pjmmngpg2z1) から
+入手する（無料）。インストールと更新は Store が行う。Store 版は
+下記の SAC の制約を受けない。
+
+**ZIP 版**：
 [Releases](https://github.com/Arch-notes/symplydiff/releases) から
 `SymplyDiff-v*-win-x64.zip` をダウンロードし、任意のフォルダに展開して
 `SymplyDiff.exe` を実行する。インストールは不要。ランタイムは Windows
@@ -42,7 +51,7 @@ by ITアーキテクトの思考ノート（note: https://note.com/arch_notes）
 `SymplyDiff.exe` と `SymplyDiff.Core.dll` と `LICENSE` だけ。
 動作環境は Windows 10 / 11（64 ビット）。
 
-初回起動時に SmartScreen の確認が出る場合は「詳細情報」→「実行」を
+ZIP 版の初回起動時に SmartScreen の確認が出る場合は「詳細情報」→「実行」を
 選んでほしい。スマート アプリ コントロール（SAC）がオンの環境での
 動作は下記の既知の制約を参照。
 
@@ -54,11 +63,13 @@ Actions の実行ページから成果物 `symplydiff-net48`
 
 ## 既知の制約：スマートアプリコントロール（SAC）
 
-現在の配布形式（.NET Framework 4.8 のマネージド exe + 自前 DLL）は、
+ZIP 版の配布形式（.NET Framework 4.8 のマネージド exe + 自前 DLL）は、
 2026-11-26 の実機確認で SAC がオンの環境では起動がブロックされた。
+この制約は ZIP 版だけのもので、Microsoft Store 版は MSIX として
+署名されるため影響を受けない（2026-11-30 に Store で公開済み）。
 
 コード署名証明書は、個人事業主では証明書名が本名になるため匿名方針と
-衝突し不採用。Microsoft Store（MSIX）ルートは将来の選択肢として保留する。
+衝突し不採用。そのため配布の本線は Microsoft Store にした。
 SAC はオフにしない。
 
 ## Contributors
